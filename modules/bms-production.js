@@ -1,11 +1,12 @@
 const prodDateAdd=BMSCore.dateAdd;
 async function productionBase(options={}){
   const includeRhppCosts=options.includeRhppCosts!==false;
-  const [ar,br,cr,cir,abr,er,ir,psr,mhr,lpr,costr]=await Promise.all([
+  const [ar,br,cr,cir,shr,abr,er,ir,psr,mhr,lpr,costr]=await Promise.all([
     db.from('logistics_contract_assignments').select('id,barn_id,ppl_id,master_contract_id,performance_template_name,start_date,active,created_at,cycle_type').order('created_at',{ascending:false}),
     db.from('barns').select('id,code,name,active').order('code'),
     db.from('contracts').select('id,number,doc_price,pre_starter_price,starter_price,finisher_price,ovk_price,ovk_price_basis,ovk_vat_percent').is('cycle_id',null),
     db.from('chick_ins').select('*').order('arrived_on',{ascending:false}),
+    db.from('logistics_shipments').select('id,contract_assignment_id,shipment_date,delivery_number,shipping_note_number').order('shipment_date',{ascending:false}),
     db.from('logistics_contract_assignment_abks').select('id,contract_assignment_id,abk_id,initial_birds,feed_pre_bags,feed_starter_bags,feed_finisher_bags,basics_locked_at'),
     db.from('employees').select('id,code,name,kind,active').eq('kind','ABK').order('code'),
     db.from('items').select('id,code,name,category,feed_phase,unit,kg_per_unit,active').eq('active',true).order('code'),
@@ -16,14 +17,14 @@ async function productionBase(options={}){
       ? db.from('logistics_rhpp_cost_summary').select('contract_assignment_id,doc_cost,feed_cost,ovk_cost,net_sapronak_cost')
       : Promise.resolve({data:[],error:null})
   ]);
-  const err=[ar,br,cr,cir,abr,er,ir,psr,mhr,lpr,costr].find(x=>x.error)?.error;
+  const err=[ar,br,cr,cir,shr,abr,er,ir,psr,mhr,lpr,costr].find(x=>x.error)?.error;
   const allAssignments=ar.data||[];
   const assignments=profile?.role==='PPL'?allAssignments.filter(a=>a.ppl_id===session?.user?.id):allAssignments;
   const allowedIds=new Set(assignments.map(a=>a.id));
   const allowedBarnIds=new Set(assignments.map(a=>a.barn_id).filter(Boolean));
   const scoped=x=>profile?.role==='PPL'?(x||[]).filter(v=>allowedIds.has(v.contract_assignment_id)):(x||[]);
   const visibleBarns=profile?.role==='PPL'?(br.data||[]).filter(b=>allowedBarnIds.has(b.id)):(br.data||[]);
-  return {err,assignments,barns:visibleBarns,masters:cr.data||[],chicks:scoped(cir.data),links:scoped(abr.data),abks:er.data||[],items:ir.data||[],feedItems:(ir.data||[]).filter(i=>i.category==='PAKAN'),standards:psr.data||[],harvests:scoped(mhr.data).slice().sort((a,b)=>String(a.harvested_on||'').localeCompare(String(b.harvested_on||''))),livePrices:lpr.data||[],rhppCosts:scoped(costr.data),scopeRows:scoped};
+  return {err,assignments,barns:visibleBarns,masters:cr.data||[],chicks:scoped(cir.data),shipments:scoped(shr.data),links:scoped(abr.data),abks:er.data||[],items:ir.data||[],feedItems:(ir.data||[]).filter(i=>i.category==='PAKAN'),standards:psr.data||[],harvests:scoped(mhr.data).slice().sort((a,b)=>String(a.harvested_on||'').localeCompare(String(b.harvested_on||''))),livePrices:lpr.data||[],rhppCosts:scoped(costr.data),scopeRows:scoped};
 }
 function estimateContractLivePrice(d,a,bw){
   const w=prodNum(bw);
@@ -168,7 +169,7 @@ async function chickInPage(){
 
   let html='<section class="panel"><h3>'+(editRow?'Edit Chick-In / DOC Masuk':'Chick-In / DOC Masuk')+'</h3><form id="prodChick" class="form-vertical">'+
     '<label>Kandang Aktif<select name="assignment" required '+(editRow?'disabled':'')+'><option value="">Pilih</option>'+optionHtml+'</select></label>'+
-    '<input type="hidden" name="date" value="'+esc(editRow?.arrived_on||prodToday())+'">'+
+    '<label>Tanggal Chick-In<input type="date" name="date" value="'+esc(editRow?.arrived_on||(d.shipments.find(x=>x.contract_assignment_id===d.assignments.find(a=>a.active)?.id)?.shipment_date)||prodToday())+'" required></label>'+
     '<label>DOC In<input type="text" inputmode="numeric" data-number="1" name="received" value="'+(editRow?fmtNumber(editRow.received):'')+'" required></label>'+
     '<label>DOC Mati Box<input type="text" inputmode="numeric" data-number="1" name="doa" value="'+(editRow?fmtNumber(editRow.doa||0):'0')+'" required></label>'+
     '<label>Bobot Rata2<input type="text" inputmode="decimal" data-number="1" name="avg_weight" value="'+(editRow&&prodNum(editRow.avg_weight)>0?fmtNumber(editRow.avg_weight):'')+'" placeholder="Opsional, gram"></label>'+
@@ -183,7 +184,7 @@ async function chickInPage(){
     '<div class="inline-actions"><button type="submit">'+(editRow?'Simpan Perubahan':'Simpan Chick-In')+'</button>'+(editRow?'<button type="button" id="chickEditCancel">Batal Edit</button>':'')+'</div></form></section>';
 
   html+='<section class="panel"><h3>Data Chick-In</h3><div class="tablewrap"><table><thead><tr>'+
-    '<th>Kandang / Kontrak</th><th>DOC In</th><th>DOC Mati Box</th><th>Populasi Awal Bersih</th><th>ABK</th><th>Bobot Rata2</th><th>Nomor DO</th><th>Aksi</th>'+
+    '<th>Kandang / Kontrak</th><th>Tanggal CI</th><th>DOC In</th><th>DOC Mati Box</th><th>Populasi Awal Bersih</th><th>ABK</th><th>Bobot Rata2</th><th>Nomor DO</th><th>Aksi</th>'+
     '</tr></thead><tbody>'+
     d.chicks.filter(x=>x.contract_assignment_id).map(x=>{
       const a=d.assignments.find(a=>a.id===x.contract_assignment_id);
@@ -196,7 +197,7 @@ async function chickInPage(){
         const e=d.abks.find(v=>v.id===l.abk_id);
         return (e?.name||e?.code||'ABK')+' '+prodFmt(l.initial_birds,0);
       }).join(' · '):'-';
-      return '<tr><td>'+esc(a?prodAssignmentOption(d,a):'-')+'</td><td>'+prodFmt(x.received,0)+'</td><td>'+prodFmt(x.doa,0)+'</td><td><strong>'+prodFmt(net,0)+'</strong></td><td>'+esc(abkText)+'</td><td>'+weight+'</td><td>'+esc(doText)+'</td><td>'+(a?.active?'<div class="inline-actions"><button type="button" data-edit-chick="'+esc(x.id)+'">Edit</button>'+adminDeleteTxnButton('chick_ins',x.id)+'</div>':'<strong>Terkunci</strong>')+'</td></tr>';
+      return '<tr><td>'+esc(a?prodAssignmentOption(d,a):'-')+'</td><td>'+esc(x.arrived_on||'-')+'</td><td>'+prodFmt(x.received,0)+'</td><td>'+prodFmt(x.doa,0)+'</td><td><strong>'+prodFmt(net,0)+'</strong></td><td>'+esc(abkText)+'</td><td>'+weight+'</td><td>'+esc(doText)+'</td><td>'+(a?.active?'<div class="inline-actions"><button type="button" data-edit-chick="'+esc(x.id)+'">Edit</button>'+adminDeleteTxnButton('chick_ins',x.id)+'</div>':'<strong>Terkunci</strong>')+'</td></tr>';
     }).join('')+
     '</tbody></table></div></section>';
 
@@ -302,7 +303,11 @@ async function chickInPage(){
   if(editRow)loadAssignmentAbks(editRow.contract_assignment_id);
   else loadAssignmentAbks(form.assignment.value);
 
-  if(!editRow)form.assignment.onchange=()=>loadAssignmentAbks(form.assignment.value);
+  if(!editRow)form.assignment.onchange=()=>{
+    loadAssignmentAbks(form.assignment.value);
+    const shipment=d.shipments.find(x=>x.contract_assignment_id===form.assignment.value);
+    if(shipment?.shipment_date)form.date.value=shipment.shipment_date;
+  };
   form.received.oninput=calc;
   form.doa.oninput=calc;
   form.avg_weight.oninput=calc;

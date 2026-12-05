@@ -649,11 +649,17 @@ async function logisticsContractPage(){
     const active=!!a.active;
     let detail='<div class="contract-detail-head"><div><strong>'+esc(b?shortBarnLabel(b):'-')+' · '+esc(assignmentCycleLabel(allAssignments,a))+' · '+esc(a.cycle_type||'MITRA')+'</strong><div class="muted">'+esc(a.cycle_type==='MANDIRI'?('Mandiri · '+(a.performance_template_name||'-')+' · harga aktual'):((shortContractLabel(k?.number)||'-')+' · '+(a.performance_template_name||'-')))+'</div></div><span class="pill">'+(active?'AKTIF':'CLOSED')+'</span></div>';
     if(active){
+      const assignedMaster=k?.id||'';
+      const assignedPerformance=a.performance_template_name||'';
+      const performanceOptions=(pr.data||[]).filter(x=>x.contract_id===assignedMaster).map(x=>x.template_name).filter((v,i,arr)=>v&&arr.indexOf(v)===i);
       detail+='<div class="return-grid">'+
+        '<label>Versi Kontrak<select data-master-contract="'+esc(a.id)+'" '+(a.cycle_type==='MANDIRI'?'disabled':'')+'><option value="">Pilih Kontrak</option>'+masters.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===assignedMaster?'selected':'')+'>'+esc(x.number)+'</option>').join('')+'</select></label>'+
+        '<label>Template Performa<select data-assignment-performance="'+esc(a.id)+'" '+(a.cycle_type==='MANDIRI'?'disabled':'')+'><option value="">Pilih Performa</option>'+performanceOptions.map(x=>'<option value="'+esc(x)+'" '+(x===assignedPerformance?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label>'+
         '<label>Tanggal Mulai<input type="date" data-start-date="'+esc(a.id)+'" value="'+esc(a.start_date||'')+'"></label>'+
         '<label>PPL Penanggung Jawab<select data-ppl-id="'+esc(a.id)+'"><option value="">Pilih PPL</option>'+ppls.map(x=>'<option value="'+esc(x.user_id)+'" '+(x.user_id===a.ppl_id?'selected':'')+'>'+esc(x.full_name)+'</option>').join('')+'</select></label>'+
-        '<div class="inline-actions contract-detail-actions"><button type="button" data-save-logistics-start="'+esc(a.id)+'">Simpan Tanggal</button><button type="button" data-save-ppl="'+esc(a.id)+'">Simpan PPL</button></div>'+
-      '</div>';
+        '<div class="inline-actions contract-detail-actions"><button type="button" data-save-assignment-contract="'+esc(a.id)+'" '+(a.cycle_type==='MANDIRI'?'disabled':'')+'>Simpan Kontrak</button><button type="button" data-save-logistics-start="'+esc(a.id)+'">Simpan Tanggal</button><button type="button" data-save-ppl="'+esc(a.id)+'">Simpan PPL</button></div>'+
+      '</div>'+
+      '<p class="muted">Kontrak dan performa dapat diubah selama siklus masih AKTIF. Setelah siklus Closed, bagian ini hanya dapat dilihat.</p>';
     }else{
       detail+='<div class="tablewrap"><table><tbody><tr><td>Tanggal Mulai</td><td>'+esc(a.start_date||'-')+'</td></tr><tr><td>PPL</td><td>'+esc(pplName(a.ppl_id))+'</td></tr><tr><td>Status</td><td>CLOSED · read-only</td></tr></tbody></table></div>';
     }
@@ -670,6 +676,33 @@ async function logisticsContractPage(){
   };
 
   const bindContractDetailActions=()=>{
+    detailBody.querySelectorAll('[data-master-contract]').forEach(select=>select.onchange=()=>{
+      const assignmentId=select.dataset.masterContract;
+      const target=detailBody.querySelector('[data-assignment-performance="'+assignmentId+'"]');
+      const selectedMaster=masters.find(x=>x.id===select.value);
+      const names=(pr.data||[]).filter(x=>x.contract_id===select.value).map(x=>x.template_name).filter((v,i,arr)=>v&&arr.indexOf(v)===i);
+      if(target)target.innerHTML='<option value="">Pilih Performa</option>'+names.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
+      if(target&&selectedMaster?.performance_template_name&&names.includes(selectedMaster.performance_template_name))target.value=selectedMaster.performance_template_name;
+    });
+    detailBody.querySelectorAll('[data-save-assignment-contract]').forEach(btn=>btn.onclick=async()=>{
+      const id=btn.dataset.saveAssignmentContract;
+      const masterSelect=detailBody.querySelector('[data-master-contract="'+id+'"]');
+      const performanceSelect=detailBody.querySelector('[data-assignment-performance="'+id+'"]');
+      const masterId=masterSelect?.value||'';
+      const performance=performanceSelect?.value||'';
+      if(!masterId)return msg('Versi kontrak wajib dipilih.');
+      if(!performance)return msg('Template performa wajib dipilih.');
+      const assignment=allAssignments.find(x=>x.id===id);
+      if(!assignment?.active)return msg('Siklus sudah Closed. Kontrak tidak dapat diubah.');
+      if(!actionButtonStart(btn,'Menyimpan...'))return;
+      const {error}=await db.from('logistics_contract_assignments')
+        .update({master_contract_id:masterId,performance_template_name:performance})
+        .eq('id',id).eq('active',true);
+      if(error){await actionButtonFinish(btn,false,'Tersimpan ✓','Gagal');return msg(error.message);}
+      await actionButtonFinish(btn,true,'Tersimpan ✓');
+      await logisticsContractPage();
+      msg('Versi kontrak siklus aktif berhasil diperbarui.',true);
+    });
     detailBody.querySelectorAll('[data-add-abk]').forEach(btn=>btn.onclick=async()=>{
       const select=detailBody.querySelector('[data-add-abk-select="'+btn.dataset.addAbk+'"]');
       const pop=detailBody.querySelector('[data-add-abk-pop="'+btn.dataset.addAbk+'"]');

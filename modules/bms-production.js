@@ -169,7 +169,7 @@ async function chickInPage(){
 
   let html='<section class="panel"><h3>'+(editRow?'Edit Chick-In / DOC Masuk':'Chick-In / DOC Masuk')+'</h3><form id="prodChick" class="form-vertical">'+
     '<label>Kandang Aktif<select name="assignment" required '+(editRow?'disabled':'')+'><option value="">Pilih</option>'+optionHtml+'</select></label>'+
-    '<label>Tanggal Chick-In<input type="date" name="date" value="'+esc(editRow?.arrived_on||(d.shipments.find(x=>x.contract_assignment_id===d.assignments.find(a=>a.active)?.id)?.shipment_date)||prodToday())+'" required></label>'+
+    '<label>Tanggal Chick-In<input type="date" name="date" value="'+esc(editRow?.arrived_on||'')+'" required></label>'+
     '<label>DOC In<input type="text" inputmode="numeric" data-number="1" name="received" value="'+(editRow?fmtNumber(editRow.received):'')+'" required></label>'+
     '<label>DOC Mati Box<input type="text" inputmode="numeric" data-number="1" name="doa" value="'+(editRow?fmtNumber(editRow.doa||0):'0')+'" required></label>'+
     '<label>Bobot Rata2<input type="text" inputmode="decimal" data-number="1" name="avg_weight" value="'+(editRow&&prodNum(editRow.avg_weight)>0?fmtNumber(editRow.avg_weight):'')+'" placeholder="Opsional, gram"></label>'+

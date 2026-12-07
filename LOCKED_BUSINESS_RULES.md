@@ -110,4 +110,45 @@ Histori recording yang sudah tersimpan tidak boleh digeser massal hanya karena a
 - Snapshot RHPP yang sudah CLOSED dipertahankan. Saat close baru, populasi diterima dipakai sebelum snapshot pertama dibuat.
 - Rincian kiriman dan retur mencakup seluruh kategori barang, tanggal, dokumen, jumlah, satuan, kg, harga, nilai, dan catatan yang tersedia. Data yang tidak tercatat ditampilkan `-`.
 - Cetak, PDF, dan Excel Cek RHPP mengambil tabel dan nilai dari halaman pemeriksaan yang sama, tanpa menghitung laporan kedua.
-- Data tersedia tidak membuktikan panen selesai. Administrator wajib memverifikasi seluruh transaksi sebelum Deal & CloseNaN
+- Data tersedia tidak membuktikan panen selesai. Administrator wajib memverifikasi seluruh transaksi sebelum Deal & Close
+
+## LOCK-011 — Sumber Perhitungan Recording
+Menu **Recording** adalah sumber utama performa aktual berdasarkan data Recording kandang dan sampel penimbangan yang terkait dengan Recording tersebut.
+Nilai umur, BW, pakan, kematian/culling, FCR, dan IP pada konteks Recording harus dihitung dari data Recording yang bersangkutan.
+Recording tidak boleh mengambil atau mengganti IP dari Liga ABK maupun Rekap Produksi. Recording kandang lain atau siklus lain tidak boleh tercampur.
+
+## LOCK-012 — Dashboard Performa Kandang Terbaru
+Kartu **Performa Kandang Terbaru** untuk siklus aktif mengikuti Recording terakhir pada assignment/kandang yang sama.
+IP Dashboard harus berasal dari jalur perhitungan Recording, bukan dari Liga ABK.
+Dashboard tidak boleh memakai nilai IP ABK sebagai pengganti ketika data Recording belum lengkap. Jika komponen Recording belum cukup, tampilkan nilai belum tersedia/`-`, bukan mengambil angka dari sumber lain.
+Setiap data harus difilter dengan `contract_assignment_id` yang sama agar tidak tertukar antar kandang atau siklus.
+
+## LOCK-013 — Rekap Produksi PROSES
+Menu **Rekap Produksi** untuk siklus PROSES menggunakan hasil **ABK secara kumulatif** pada assignment/siklus yang dipilih.
+Akumulasi mencakup pembagian DOC/populasi ABK, hasil panen ABK (ekor dan kg), serta pakan yang dialokasikan ke ABK sesuai data yang tersedia.
+BW, FCR, dan IP Rekap Produksi dihitung dari akumulasi ABK tersebut, bukan disalin dari IP Recording. Data Recording tidak boleh menggantikan hasil ABK pada Rekap Produksi.
+Untuk siklus CLOSED, gunakan snapshot final tersimpan sesuai LOCK-003; fallback historis hanya berlaku sebagaimana aturan LOCK-003.
+
+## LOCK-014 — Liga ABK
+Liga ABK menghitung performa **masing-masing ABK** dari data ABK yang bersangkutan.
+Data satu ABK tidak boleh tercampur dengan ABK lain, kandang lain, atau siklus lain.
+Agregasi kumulatif Rekap Produksi boleh mengakumulasi hasil ABK sesuai LOCK-013, tetapi tidak mengubah identitas maupun hasil individual Liga ABK.
+
+## LOCK-015 — RHPP Tetap Terpisah
+RHPP mengikuti garis ketat sumber RHPP pada README dan snapshot final yang berlaku.
+Recording dan Liga ABK bukan sumber, koreksi, atau pengganti angka RHPP.
+Perubahan Recording, Rekap Produksi, Liga ABK, atau Estimasi tidak boleh mengubah RHPP maupun snapshot siklus CLOSED.
+
+## LOCK-016 — Estimasi
+Estimasi adalah proyeksi/simulasi yang terpisah dari performa aktual Recording dan akumulasi aktual ABK.
+Estimasi tidak boleh menulis atau mengoreksi Recording, Rekap Produksi, Liga ABK, maupun RHPP.
+Hasil Estimasi harus diberi konteks sebagai proyeksi dan tidak boleh ditampilkan sebagai IP aktual.
+
+## LOCK-017 — Larangan Pertukaran Sumber Antar Menu
+Setiap perhitungan wajib menggunakan sumber sesuai fungsi menu:
+- Recording dan Dashboard Performa Kandang Terbaru → Recording kandang.
+- Rekap Produksi PROSES → akumulasi hasil ABK.
+- Liga ABK → hasil individual ABK.
+- RHPP → sumber operasional RHPP dan snapshot final sesuai aturan RHPP.
+- Estimasi → data proyeksi/simulasi.
+Tidak boleh memakai fallback lintas-menu untuk mengisi angka yang kosong. Jika sumber yang semestinya belum tersedia, tampilkan status belum tersedia dan jangan mengambil angka dari sumber lain.

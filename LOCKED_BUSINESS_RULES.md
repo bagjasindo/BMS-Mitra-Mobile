@@ -68,7 +68,7 @@ Urutan wajib:
 7. Hasil akhir = hasil perusahaan setelah biaya tambahan.
 
 ## Governance
-Setiap perubahan terhadap LOCK-001 s/d LOCK-009 harus:
+Setiap perubahan terhadap LOCK-001 s/d LOCK-017 harus:
 1. mendapat persetujuan eksplisit pemilik/Administrator proyek;
 2. memperbarui dokumen ini;
 3. memperbarui test guard terkait;

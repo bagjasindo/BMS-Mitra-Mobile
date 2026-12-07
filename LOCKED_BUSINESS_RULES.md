@@ -110,4 +110,4 @@ Histori recording yang sudah tersimpan tidak boleh digeser massal hanya karena a
 - Snapshot RHPP yang sudah CLOSED dipertahankan. Saat close baru, populasi diterima dipakai sebelum snapshot pertama dibuat.
 - Rincian kiriman dan retur mencakup seluruh kategori barang, tanggal, dokumen, jumlah, satuan, kg, harga, nilai, dan catatan yang tersedia. Data yang tidak tercatat ditampilkan `-`.
 - Cetak, PDF, dan Excel Cek RHPP mengambil tabel dan nilai dari halaman pemeriksaan yang sama, tanpa menghitung laporan kedua.
-- Data tersedia tidak membuktikan panen selesai. Administrator wajib memverifikasi seluruh transaksi sebelum Deal & Close.
+- Data tersedia tidak membuktikan panen selesai. Administrator wajib memverifikasi seluruh transaksi sebelum Deal & Close.NaN

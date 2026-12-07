@@ -237,7 +237,13 @@ async function buildDashboardModel(){
     const fcr=totalProducedKg>0?feed/totalProducedKg:0;
     const dep=initial>0?dead/initial*100:0;
     const age=prodNum(latest?.age_days);
-    const ip=dashboardLeagueIp(g,a,ci);
+    // IP kandang aktif harus mengikuti recording nyata, bukan data panen Liga ABK.
+    // Liga ABK belum tentu diisi saat siklus masih berjalan, sehingga sumber itu
+    // membuat IP dashboard menjadi 0,00 meskipun BW, FCR, umur, dan populasi tersedia.
+    const performanceBirds=population+harvested;
+    const performanceAvgBw=performanceBirds>0?totalProducedKg/performanceBirds:0;
+    const survival=initial>0?Math.min(100,Math.max(0,(initial-dead)/initial*100)):0;
+    const ip=age>0&&fcr>0&&performanceAvgBw>0?(survival*performanceAvgBw*100)/(age*fcr):0;
     const prevWs=prev?samples.filter(s=>s.recording_id===prev.id).map(s=>prodNum(s.weight_g)):[];
     const prevBwg=prevWs.length?prevWs.reduce((s,x)=>s+x,0)/prevWs.length:prodNum(prev?.avg_weight_kg)*1000;
     const st=d.standards.find(s=>(a.cycle_type==='MANDIRI'||s.contract_id===a.master_contract_id)&&s.template_name===a.performance_template_name&&prodNum(s.age_days)===age);

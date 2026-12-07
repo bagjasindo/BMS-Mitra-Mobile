@@ -9,4 +9,20 @@
 - **Recording PPL tetap boleh dipakai untuk monitoring produksi dan sebagai acuan kematian/culling pada modul Estimasi saja.**
 - **Estimasi tidak boleh membaca atau menulis RHPP. Estimasi memakai Panen aktual Marketing + kematian/culling dari Recording untuk menghitung sisa ayam simulasi.**
 - **Liga ABK berdiri sendiri dan tidak boleh menjadi sumber, koreksi, bonus, atau komponen RHPP.**
-- Perubahan kode, SQL, view, RPC, laporan, atau rekonsiliasi yang membuat Recording PPL, Estimasi, atau Liga ABK memengaruhi RHPP dianggap melanggar aturan ini dan tidak boleh diterapkan tanpa instruksi eksplisit Administrator.NaN
+- Perubahan kode, SQL, view, RPC, laporan, atau rekonsiliasi yang membuat Recording PPL, Estimasi, atau Liga ABK memengaruhi RHPP dianggap melanggar aturan ini dan tidak boleh diterapkan tanpa instruksi eksplisit Administrator.
+
+## Peta Sumber Data Performa — WAJIB DIIKUTI
+Aturan rinci dan terkunci: [LOCKED_BUSINESS_RULES.md](./LOCKED_BUSINESS_RULES.md), LOCK-011 s.d. LOCK-017.
+
+| Menu | Sumber perhitungan yang wajib dipakai |
+|---|---|
+| Recording | Recording kandang dan sampel penimbangan terkait |
+| Dashboard Performa Kandang Terbaru | Recording terakhir pada kandang/siklus aktif yang sama |
+| Rekap Produksi PROSES | Akumulasi hasil ABK pada kandang/siklus yang dipilih |
+| Liga ABK | Hasil masing-masing ABK secara individual |
+| RHPP | Sumber operasional RHPP dan snapshot final sesuai aturan RHPP |
+| Estimasi | Data proyeksi/simulasi, terpisah dari angka aktual |
+
+**Larangan:** jangan menukar sumber antar-menu, jangan menggunakan IP Liga ABK untuk mengisi IP Recording/Dashboard, dan jangan menggunakan IP Recording untuk menggantikan IP Rekap Produksi. Jika sumber yang semestinya belum tersedia, tampilkan belum tersedia/`-`; jangan mengambil angka dari menu lain.
+
+Perubahan aturan ini hanya boleh dilakukan dengan persetujuan eksplisit Owner dan wajib memperbarui dokumen aturan serta pengujian pengamannya.

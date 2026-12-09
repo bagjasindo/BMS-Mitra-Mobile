@@ -10,15 +10,15 @@
   "theme_color": "#102a43",
   "icons": [
     {
-      "src": "../assets/bms_app_icon_192.png",
-      "sizes": "192x192",
-      "type": "image/png",
+      "src": "../assets/bms_express_logo.jpg",
+      "sizes": "any",
+      "type": "image/jpeg",
       "purpose": "any"
     },
     {
-      "src": "../assets/bms_app_icon_512.png",
-      "sizes": "512x512",
-      "type": "image/png",
+      "src": "../assets/bms_express_logo.jpg",
+      "sizes": "any",
+      "type": "image/jpeg",
       "purpose": "any"
     }
   ]

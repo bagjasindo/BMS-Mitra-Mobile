@@ -10,9 +10,12 @@ const admin=read('modules/bms-admin.js');
 const index=read('index.html');
 const sw=read('sw.js');
 const sql=read('supabase/migrations/20261209074100_expedisi_bru_module.sql');
+const vehicleSql=read('supabase/migrations/20261209110000_expedisi_bru_link_existing_vehicle_master.sql');
 
 test('Expedisi BRU has a separate menu, route, and module loader',()=>{
-  assert.match(main,/label:'Expedisi BRU',items:\['expedisi_bru'\]/);
+  assert.doesNotMatch(main,/label:'Expedisi BRU',items:\['expedisi_bru'\]/);
+  assert.match(main,/section\.label==='Logistik'&&\(canViewTab\('expedisi_usaha'\)\|\|canViewTab\('expedisi_bru'\)\)/);
+  assert.match(main,/navButton\('expedisi_bru'\)\+/);
   assert.match(main,/expedisi_bru:\['ADMIN','LOGISTIK','KEUANGAN'\]/);
   assert.match(admin,/if\(tab==='expedisi_bru'\)return expedisiBruPage\(\)/);
   assert.match(index,/modules\/bms-expedition-bru\.js/);
@@ -46,4 +49,14 @@ test('Expedisi BRU role boundaries and isolated data tables are present',()=>{
   assert.match(sql,/grant update\(status\)/);
   assert.match(sql,/set status='SUDAH_INV'/);
   assert.match(moduleSource,/financeRead=canFinance\|\|role==='OWNER'/);
+});
+
+
+test('Expedisi BRU uses the existing Expedisi vehicle master',()=>{
+  assert.match(moduleSource,/db\.from\('expedition_vehicles'\)\.select\('id,plate_number,vehicle_type,capacity_qty'\)/);
+  assert.match(moduleSource,/Pilih kendaraan dari Master Kendaraan/);
+  assert.match(moduleSource,/vehicle_id:vehicle\.id/);
+  assert.match(moduleSource,/vehicle_number:vehicle\.plate_number/);
+  assert.match(vehicleSql,/references public\.expedition_vehicles\(id\) on delete set null/i);
+  assert.match(vehicleSql,/expedisi_bru_trips_vehicle_id_idx/);
 });

@@ -586,7 +586,8 @@ async function ensureLegacyData(){
 
 const NAV_SECTIONS=[
   {label:'Master Data',items:['master_peralatan_kandang','kandang','item','supplier_sapronak','supplier_daging','marketing_pelanggan','kontrak','standar_performa','reset_klasemen','karyawan','pengguna','perusahaan','expedisi_master']},
-  {label:'Logistik',items:['inventori_fisik','logistik_kontrak','logistik_pembelian_mandiri','logistik_pengiriman','logistik_kiriman_luar','logistik_retur_luar','logistik_beli_peralatan','logistik_stok_barang','logistik_kirim_stok','logistik_laporan']},\n  {label:'Expedisi BRU',items:['expedisi_bru']},
+  {label:'Logistik',items:['inventori_fisik','logistik_kontrak','logistik_pembelian_mandiri','logistik_pengiriman','logistik_kiriman_luar','logistik_retur_luar','logistik_beli_peralatan','logistik_stok_barang','logistik_kirim_stok','logistik_laporan']},
+  {label:'Expedisi BRU',items:['expedisi_bru']},
   {label:'Produksi / PPL',items:['chick_in','recording','kunjungan','estimasi','liga_abk','rekap_produksi','ppl_rhpp_view','laporan']},
   {label:'Marketing',items:['marketing_panen_kontrak','marketing_panen_mandiri','marketing_tambah_daging','marketing_laporan']},
   {label:'Keuangan',items:['rhpp','rhpp_history','finance_rhpp_real','bop','laba_rugi_kandang','perawatan_kandang','hutang_supplier','finance_pembelian_langsung','kasbon','cicilan','bop_umum','arus_kas','laporan_keuangan']},

@@ -155,3 +155,43 @@ grant execute on function public.expedisi_bru_create_invoice_v1(date,date,uuid[]
 revoke all on function public.expedisi_bru_refresh_invoice_status(uuid) from public,anon;
 grant execute on function public.expedisi_bru_refresh_invoice_status(uuid) to authenticated;
 revoke all on function public.expedisi_bru_after_payment() from public,anon,authenticated;
+
+-- Hardened version: reject missing role and prevent overpayment.
+create or replace function public.expedisi_bru_create_invoice_v1(p_invoice_date date,p_due_date date,p_trip_ids uuid[],p_notes text default null)
+returns uuid language plpgsql security invoker set search_path=''
+as $$
+declare v_role text; v_invoice_id uuid; v_count integer; v_total numeric(14,2);
+begin
+ select p.role::text into v_role from public.profiles p where p.user_id=(select auth.uid()) and p.active=true;
+ if coalesce(v_role,'') not in ('ADMIN','KEUANGAN') then raise exception 'Hanya Admin atau Keuangan yang dapat membuat INV Expedisi BRU.'; end if;
+ if p_invoice_date is null or coalesce(cardinality(p_trip_ids),0)=0 then raise exception 'Tanggal INV dan minimal satu pengiriman wajib diisi.'; end if;
+ if (select count(distinct x) from unnest(p_trip_ids) x)<>cardinality(p_trip_ids) then raise exception 'Pengiriman yang sama dipilih lebih dari satu kali.'; end if;
+ select count(*),coalesce(sum(t.tariff_amount_snapshot),0) into v_count,v_total
+ from public.expedisi_bru_trips t where t.id=any(p_trip_ids) and t.status='BELUM_INV'
+ and t.tariff_amount_snapshot is not null
+ and not exists(select 1 from public.expedisi_bru_invoice_items i where i.trip_id=t.id);
+ if v_count<>cardinality(p_trip_ids) then raise exception 'Ada pengiriman yang sudah memiliki INV, tidak ditemukan, atau tarif area belum diisi.'; end if;
+ insert into public.expedisi_bru_invoices(invoice_date,due_date,total_amount,status,notes)
+ values(p_invoice_date,p_due_date,v_total,'TERBIT',nullif(trim(p_notes),'')) returning id into v_invoice_id;
+ insert into public.expedisi_bru_invoice_items(invoice_id,trip_id,area_name_snapshot,tariff_code_snapshot,tariff_amount_snapshot,amount)
+ select v_invoice_id,t.id,t.area_name_snapshot,t.tariff_code_snapshot,t.tariff_amount_snapshot,t.tariff_amount_snapshot
+ from public.expedisi_bru_trips t where t.id=any(p_trip_ids);
+ return v_invoice_id;
+end; $$;
+
+create or replace function public.expedisi_bru_validate_payment()
+returns trigger language plpgsql security invoker set search_path=''
+as $$
+declare v_total numeric(14,2); v_paid numeric(14,2); v_status text;
+begin
+ select total_amount,status into v_total,v_status from public.expedisi_bru_invoices where id=new.invoice_id;
+ if not found then raise exception 'INV Expedisi BRU tidak ditemukan.'; end if;
+ if v_status='BATAL' then raise exception 'INV yang dibatalkan tidak dapat menerima pembayaran.'; end if;
+ select coalesce(sum(amount),0) into v_paid from public.expedisi_bru_payments where invoice_id=new.invoice_id;
+ if new.amount>greatest(0,v_total-v_paid) then raise exception 'Nominal pembayaran melebihi sisa tagihan INV.'; end if;
+ return new;
+end; $$;
+drop trigger if exists expedisi_bru_payment_validate on public.expedisi_bru_payments;
+create trigger expedisi_bru_payment_validate before insert on public.expedisi_bru_payments
+for each row execute function public.expedisi_bru_validate_payment();
+revoke all on function public.expedisi_bru_validate_payment() from public,anon,authenticated;

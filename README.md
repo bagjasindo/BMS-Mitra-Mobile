@@ -34,6 +34,6 @@ Perubahan aturan ini hanya boleh dilakukan dengan persetujuan eksplisit Owner da
 - Dasar tarif INV hanya **area terakhir** yang dipilih pada perjalanan. Nama tujuan/kandang tidak menjadi dasar tarif dan tidak disimpan sebagai field tarif.
 - Kode area PKS yang disiapkan: 138 Dukupuntang/Rajagaluh, 144 Cingambul, 150 Bantarujeg/Malausma/Lemahsugih, 161 Wado/Ciamis. Nominal Rupiah belum diisi otomatis; Admin harus memasukkan nilai resmi PKS sebelum pengiriman dapat dibuat.
 - Nominal tarif disalin sebagai snapshot pada saat pengiriman dicatat; perubahan tarif master tidak mengubah transaksi lama.
-- Tonase dicatat sebagai informasi dan tidak mengubah nominal tarif area pada INV.
+- Tonase dicatat untuk validasi. Rumus final INV menunggu verifikasi standar muatan 8 ton dan aturan muatan kurang/lebih dari PKS; nominal tarif dibiarkan kosong agar tidak menerbitkan INV dengan asumsi yang belum terbukti.
 - Hak akses: Admin mengelola area/tarif dan seluruh proses; Logistik input pengiriman; Keuangan membuat INV dan mencatat pembayaran; Owner hanya melihat.
 - Migration: `supabase/migrations/20261209074100_expedisi_bru_module.sql`; test guard: `tests/expedisi-bru.test.cjs`.

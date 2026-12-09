@@ -12,6 +12,7 @@ const sw=read('sw.js');
 const sql=read('supabase/migrations/20261209074100_expedisi_bru_module.sql');
 const vehicleSql=read('supabase/migrations/20261209110000_expedisi_bru_link_existing_vehicle_master.sql');
 const cargoSql=read('supabase/migrations/20261209130000_expedisi_bru_master_cargo.sql');
+const tariffSql=read('supabase/migrations/20261209150000_expedisi_bru_tarif_per_kg.sql');
 
 test('Expedisi BRU has a separate menu, route, and module loader',()=>{
   assert.doesNotMatch(main,/label:'Expedisi BRU',items:\['expedisi_bru'\]/);
@@ -28,7 +29,8 @@ test('Expedisi BRU does not reuse legacy Expedisi tables or destination tariff l
   assert.doesNotMatch(moduleSource,/name="destination"|destination_id/);
   assert.match(moduleSource,/last_area_id/);
   assert.match(moduleSource,/area_name_snapshot/);
-  assert.match(moduleSource,/Tonase dicatat untuk validasi aturan PKS/);
+  assert.match(moduleSource,/Tonase Aktual \(ton\)/);
+  assert.match(moduleSource,/Berat tagih minimal 8\.000 kg/);
   assert.doesNotMatch(moduleSource,/Tonase hanya informasi dan tidak mengubah tarif/);
 });
 
@@ -36,6 +38,11 @@ test('Expedisi BRU INV is calculated only from the area tariff snapshot',()=>{
   assert.match(moduleSource,/p_trip_ids:ids/);
   assert.match(sql,/sum\(t\.tariff_amount_snapshot\)/);
   assert.match(sql,/t\.tariff_amount_snapshot,t\.tariff_amount_snapshot/);
+  assert.match(tariffSql,/greatest\(new\.quantity\*1000,8000\)/);
+  assert.match(tariffSql,/round\(a\.tariff_amount\*v_weight,2\)/);
+  assert.match(tariffSql,/sum\(t\.tariff_amount_snapshot\)/);
+  assert.match(moduleSource,/tariff_per_kg_snapshot/);
+  assert.match(moduleSource,/billable_weight_kg_snapshot/);
   assert.doesNotMatch(sql,/finance_expedition_(trips|invoices|payments)/);
 });
 

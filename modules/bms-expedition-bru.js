@@ -1,3 +1,4 @@
+// Kendaraan BRU dipilih dari master bersama public.expedition_vehicles; nomor polisi disalin sebagai snapshot historis.
 // Expedisi BRU — modul mandiri. Tidak memakai tabel finance_expedition_*.
 const bruMoney = v => v===null||v===undefined||v==='' ? '-' : 'Rp '+Number(v).toLocaleString('id-ID',{maximumFractionDigits:0});
 const bruDate = v => v ? prodDateId(v) : '-';

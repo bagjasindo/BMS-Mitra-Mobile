@@ -42,7 +42,7 @@ test('Expedisi BRU uses the shared destination master for invoice display, not t
 test('BRU destination names are stored as a display snapshot without changing the tariff basis',()=>{
   assert.match(destinationSql,/add column if not exists destination_names_snapshot text not null default ''/i);
   assert.match(moduleSource,/destination_names_snapshot:selectedDestinations\.map\(d=>d\.name\)/);
-  assert.match(moduleSource,/x\.destination_names_snapshot/);
+  assert.match(moduleSource,/t\.destination_names_snapshot/);
   assert.match(moduleSource,/t\.destination_names_snapshot\|\|'-'/);
 });
 

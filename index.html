@@ -79,7 +79,7 @@ if('serviceWorker' in navigator){
     location.reload();
   });
   window.addEventListener('load',()=>{
-    navigator.serviceWorker.register('./sw.js?v=2414-recording-ip-fix',{scope:'./'}).then(reg=>{
+    navigator.serviceWorker.register('./sw.js?v=2415-expedisi-bru',{scope:'./'}).then(reg=>{
       reg.update().catch(()=>{});
       if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});
       reg.addEventListener('updatefound',()=>{

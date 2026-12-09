@@ -42,4 +42,8 @@ test('Expedisi BRU role boundaries and isolated data tables are present',()=>{
   }
   assert.match(sql,/p\.role in \('ADMIN','LOGISTIK'\)/);
   assert.match(sql,/p\.role in \('ADMIN','KEUANGAN'\)/);
+  assert.match(sql,/p\.role in \('ADMIN','KEUANGAN','OWNER'\)/);
+  assert.match(sql,/grant update\(status\)/);
+  assert.match(sql,/set status='SUDAH_INV'/);
+  assert.match(moduleSource,/financeRead=canFinance\|\|role==='OWNER'/);
 });

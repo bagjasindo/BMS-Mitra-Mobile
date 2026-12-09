@@ -28,7 +28,7 @@ test('Expedisi BRU does not reuse legacy Expedisi tables or destination tariff l
   assert.doesNotMatch(moduleSource,/name="destination"|destination_id/);
   assert.match(moduleSource,/last_area_id/);
   assert.match(moduleSource,/area_name_snapshot/);
-  assert.match(moduleSource,/standar muatan 8 ton/);
+  assert.match(moduleSource,/Tonase dicatat untuk validasi aturan PKS/);
   assert.doesNotMatch(moduleSource,/Tonase hanya informasi dan tidak mengubah tarif/);
 });
 

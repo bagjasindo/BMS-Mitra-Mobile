@@ -15,7 +15,7 @@ const cargoSql=read('supabase/migrations/20261209130000_expedisi_bru_master_carg
 
 test('Expedisi BRU has a separate menu, route, and module loader',()=>{
   assert.doesNotMatch(main,/label:'Expedisi BRU',items:\['expedisi_bru'\]/);
-  assert.match(main,/section\.label==='Logistik'&&\(canViewTab\('expedisi_usaha'\)\|\|canViewTab\('expedisi_bru'\)\)/);
+  assert.match(main,/section\.label==='Logistik'&&canViewTab\('expedisi_usaha'\)/);
   assert.match(main,/navButton\('expedisi_bru'\)\+/);
   assert.match(main,/expedisi_bru:\['ADMIN','LOGISTIK','KEUANGAN'\]/);
   assert.match(admin,/if\(tab==='expedisi_bru'\)return expedisiBruPage\(\)/);

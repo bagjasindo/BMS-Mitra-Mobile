@@ -1,0 +1,51 @@
+name: Publish Expedisi BRU Offline
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "expedisi-bru-offline/**"
+      - "assets/bms_app_icon_192.png"
+      - "assets/bms_app_icon_512.png"
+      - "assets/bms_express_logo.jpg"
+      - ".github/workflows/deploy-expedisi-bru.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-expedisi-bru
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare standalone app
+        run: |
+          mkdir -p site/expedisi-bru-offline site/assets
+          cp -R expedisi-bru-offline/. site/expedisi-bru-offline/
+          cp assets/bms_app_icon_192.png assets/bms_app_icon_512.png assets/bms_express_logo.jpg site/assets/
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

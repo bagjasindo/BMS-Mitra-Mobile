@@ -1,5 +1,5 @@
 const CACHE_PREFIX='bms-pwa-shell-';
-const CACHE_NAME=CACHE_PREFIX+'v2414-recording-ip-fix';
+const CACHE_NAME=CACHE_PREFIX+'v2415-expedisi-bru';
 const SHELL=[
   './',
   './index.html',
@@ -17,7 +17,7 @@ const SHELL=[
   './modules/bms-inventory.js?v=2389-master-search',
   './modules/bms-performance.js?v=2394-admin-performance',
   './modules/bms-expedition-reports.js?v=2395-logistics-expedition',
-  './modules/bms-admin.js?v=2395-logistics-expedition',
+  './modules/bms-admin.js?v=2395-logistics-expedition',\n  './modules/bms-expedition-bru.js?v=1',
   './modules/bms-rhpp-details.js?v=2404-rhpp-all-harvest-rows',
   './modules/bms-rhpp-users.js?v=2404-rhpp-all-harvest-rows',
   './modules/bms-dashboard-reports.js?v=2414-recording-ip-fix',

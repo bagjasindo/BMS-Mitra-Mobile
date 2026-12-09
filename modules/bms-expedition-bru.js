@@ -30,18 +30,19 @@ async function expedisiBruPage(){
   if(!['ADMIN','LOGISTIK','KEUANGAN','OWNER'].includes(role))return layout('<section class="panel"><h3>Akses Dikunci</h3><p>Akun ini tidak memiliki hak akses Expedisi BRU.</p></section>');
   layout('<section class="panel"><h3>Expedisi BRU</h3><p>Memuat data…</p></section>');
   const financeRead=canFinance||role==='OWNER';
-  const [ar,tr,ir,pr,itemsr,vr,cr]=await Promise.all([
+  const [ar,tr,ir,pr,itemsr,companyr,vr,cr]=await Promise.all([
     db.from('expedisi_bru_areas').select('*').order('area_name'),
     db.from('expedisi_bru_trips').select('*').order('trip_date',{ascending:false}).order('created_at',{ascending:false}).limit(500),
     financeRead?db.from('expedisi_bru_invoices').select('*').order('invoice_date',{ascending:false}).order('created_at',{ascending:false}).limit(300):Promise.resolve({data:[],error:null}),
     financeRead?db.from('expedisi_bru_payments').select('*').order('paid_on',{ascending:false}).limit(500):Promise.resolve({data:[],error:null}),
     financeRead?db.from('expedisi_bru_invoice_items').select('*'):Promise.resolve({data:[],error:null}),
+    financeRead?db.from('company_profile').select('*').eq('id',true).maybeSingle():Promise.resolve({data:null,error:null}),
     canOps?db.from('expedition_vehicles').select('id,plate_number,vehicle_type,capacity_qty').eq('active',true).order('plate_number',{ascending:true}):Promise.resolve({data:[],error:null}),
     db.from('expedisi_bru_cargos').select('id,cargo_name,active').eq('active',true).order('cargo_name')
   ]);
   const failed=[ar,tr,ir,pr,itemsr,vr,cr].find(x=>x.error)?.error;
   if(failed){layout('<section class="panel"><h3>Expedisi BRU</h3><p class="error">'+esc(failed.message||'Data belum dapat dimuat.')+'</p><button type="button" id="bruRetry">Coba Lagi</button></section>');document.getElementById('bruRetry').onclick=expedisiBruPage;return;}
-  const areas=ar.data||[],trips=tr.data||[],invoices=ir.data||[],payments=pr.data||[],invoiceItems=itemsr.data||[],vehicles=vr.data||[],cargos=cr.data||[];
+  const areas=ar.data||[],trips=tr.data||[],invoices=ir.data||[],payments=pr.data||[],invoiceItems=itemsr.data||[],company=companyr.data||{},vehicles=vr.data||[],cargos=cr.data||[];
   const areaById=new Map(areas.map(x=>[x.id,x])),invoiceById=new Map(invoices.map(x=>[x.id,x])),vehicleById=new Map(vehicles.map(x=>[x.id,x]));
   const paidByInvoice=new Map();for(const p of payments)paidByInvoice.set(p.invoice_id,(paidByInvoice.get(p.invoice_id)||0)+Number(p.amount||0));
   const invoiceByTrip=new Map(invoiceItems.map(x=>[x.trip_id,x.invoice_id]));
@@ -74,7 +75,22 @@ async function expedisiBruPage(){
   }
   root.querySelectorAll('[data-bru-invoice-print]').forEach(b=>b.onclick=()=>{
     const id=b.dataset.bruInvoicePrint,inv=invoiceById.get(id);if(!inv)return;const rows=invoiceItems.filter(x=>x.invoice_id===id),paid=paidByInvoice.get(id)||0;
+    const lineRows=rows.map((x,i)=>{const t=trips.find(v=>v.id===x.trip_id)||{};return '<tr><td>'+(i+1)+'</td><td>'+bruDate(t.trip_date)+'</td><td>'+esc(t.sj_number||'-')+'</td><td>'+esc(t.driver_name||'-')+'</td><td>'+esc(t.vehicle_number||'-')+'</td><td>'+esc(t.cargo_name||'-')+'</td><td>'+fmtNumber(t.quantity||0)+'</td><td>'+esc(x.area_name_snapshot||t.area_name_snapshot||'-')+'</td><td>Rp '+fmtNumber(x.tariff_per_kg_snapshot||0)+'</td><td>'+fmtNumber(x.billable_weight_kg_snapshot||0)+'</td><td>Rp '+fmtNumber(x.amount||0)+'</td></tr>';}).join('');
     const w=window.open('','_blank');if(!w)return msg('Popup cetak diblokir browser.');
-    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+esc(inv.invoice_number)+'</title><style>body{font:14px Arial;padding:24px;color:#111}h2{margin:0 0 6px}table{border-collapse:collapse;width:100%;margin-top:18px}th,td{border:1px solid #777;padding:8px;text-align:left}th{background:#eee}.total{text-align:right;font-weight:bold;margin-top:16px}</style></head><body><h2>INVOICE EXPEDISI BRU</h2><p>Nomor: '+esc(inv.invoice_number)+'<br>Tanggal: '+bruDate(inv.invoice_date)+'<br>Jatuh tempo: '+bruDate(inv.due_date)+'</p><table><thead><tr><th>No.</th><th>Surat Jalan</th><th>Area Terakhir</th><th>Tarif/kg</th><th>Berat Tagih (kg)</th><th>Total</th></tr></thead><tbody>'+rows.map((x,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(trips.find(t=>t.id===x.trip_id)?.sj_number||'-')+'</td><td>'+esc(x.area_name_snapshot)+'</td><td>'+bruMoney(x.tariff_per_kg_snapshot)+'</td><td>'+fmtNumber(x.billable_weight_kg_snapshot||0)+'</td><td>'+bruMoney(x.amount)+'</td></tr>').join('')+'</tbody></table><p class="total">Total: '+bruMoney(inv.total_amount)+'<br>Dibayar: '+bruMoney(paid)+'<br>Sisa: '+bruMoney(Math.max(0,Number(inv.total_amount||0)-paid))+'</p><script>window.onload=()=>window.print()<\\/script></body></html>');w.document.close();
+    const logo=new URL('./assets/bms_express_logo.jpg',location.href).href,comp=company.company_name||company.legal_name||'Nama perusahaan belum diisi',sign=company.signatory_name||'-',outstanding=Math.max(0,Number(inv.total_amount||0)-paid);
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+esc(inv.invoice_number)+'</title><style>'+
+      '@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0;color:#222;font-size:9px}'+
+      '.top{display:grid;grid-template-columns:1fr 1fr;align-items:start;border-bottom:1px solid #aaa;padding-bottom:12px;margin-bottom:12px}.brand{display:flex;gap:12px;align-items:flex-start}.brand img{width:78px;height:78px;object-fit:contain}.brand h2{font-size:18px;margin:8px 0 5px}.invoice{text-align:right}.invoice h1{font-size:28px;margin:4px 0 10px}.invoice div{margin:3px 0;font-size:11px}'+
+      '.bill{margin:8px 0 12px;font-size:11px}.bill strong{display:block;margin-bottom:7px}.bill .name{font-weight:700;margin-bottom:5px}table{width:100%;border-collapse:collapse}th{background:#2f86bd;color:white;padding:6px 4px;font-size:8px;white-space:nowrap}td{padding:5px 4px;border-bottom:1px solid #ddd;font-size:8px;vertical-align:top}tbody tr:nth-child(even){background:#f7f7f7}'+
+      '.total{display:flex;justify-content:flex-end;gap:45px;font-weight:700;font-size:15px;padding:15px 8px 18px;border-bottom:1px solid #aaa}.balance{display:flex;justify-content:flex-end;gap:24px;font-size:10px;margin-top:8px}.foot{display:grid;grid-template-columns:1fr 260px;gap:30px;margin-top:14px;font-size:11px}.pay h3,.sign h3{margin:0 0 10px;font-size:12px}.pay div{margin:8px 0}.sign-space{height:62px;border-bottom:1px solid #777;margin-bottom:8px}.pagefoot{display:flex;justify-content:space-between;margin-top:25px;font-size:8px;color:#555}'+
+      '</style></head><body><div class="top"><div class="brand"><img src="'+esc(logo)+'"><div><h2>'+esc(comp)+'</h2><div>'+esc(company.address||'').replaceAll('\\n','<br>')+'</div></div></div>'+
+      '<div class="invoice"><h1>INVOICE</h1><div>No: '+esc(inv.invoice_number)+'</div><div>Tanggal: '+bruDate(inv.invoice_date)+'</div><div>Jatuh Tempo: '+bruDate(inv.due_date)+'</div></div></div>'+
+      '<div class="bill"><strong>Tagihan:</strong><div class="name">JASA EXPEDISI BRU</div><div>Tarif berdasarkan area terakhir sesuai PKS</div></div>'+
+      '<table><thead><tr><th>No</th><th>Tanggal</th><th>Surat Jalan</th><th>Sopir</th><th>Kendaraan</th><th>Muatan</th><th>Tonase (ton)</th><th>Area Terakhir</th><th>Tarif/kg</th><th>Berat Tagih (kg)</th><th>Total</th></tr></thead><tbody>'+lineRows+'</tbody></table>'+
+      '<div class="total"><span>TOTAL INVOICE</span><span>Rp '+fmtNumber(inv.total_amount||0)+'</span></div><div class="balance"><span>Dibayar: <strong>Rp '+fmtNumber(paid)+'</strong></span><span>Sisa: <strong>Rp '+fmtNumber(outstanding)+'</strong></span></div>'+
+      '<div class="foot"><div class="pay"><h3>PEMBAYARAN</h3><div>Bank '+esc(company.bank_name||'-')+'</div><div>No. Rekening : '+esc(company.bank_account_number||'-')+'</div><div>a.n. '+esc(company.bank_account_name||comp)+'</div></div>'+
+      '<div><h3>Hormat Kami,</h3><div class="sign-space"></div><strong>'+esc(sign)+'</strong></div></div><div class="pagefoot"><span>BMS Invoice System</span><span>Halaman 1</span></div>'+
+      '<script>window.onload=()=>window.print()<\\/script></body></html>');
+    w.document.close();setTimeout(()=>{w.focus();w.print();},400);
   });
 }

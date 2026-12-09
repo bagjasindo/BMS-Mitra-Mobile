@@ -234,6 +234,8 @@ for(const role of ['ADMIN','LOGISTIK','KEUANGAN','PPL']){if(visibleTabs[role])vi
 visibleTabs.ADMIN.push('master_peralatan_kandang','admin_kinerja');
 visibleTabs.ADMIN.push('logistik_laporan_expedisi');
 visibleTabs.LOGISTIK.push('logistik_laporan_expedisi');
+visibleTabs.LOGISTIK.push('expedisi_bru');
+visibleTabs.KEUANGAN.push('expedisi_bru');
 const canViewTab=k=>k==='admin_kinerja'?profile?.role==='ADMIN':profile?.role==='OWNER'||k==='profil'||Boolean(profile?.role&&visibleTabs[profile.role]?.includes(k));
 const modules={
   kandang:{table:'barns',fields:[['name','Nama'],['capacity','Kapasitas','number'],['kind','Jenis','select:OPEN_HOUSE,SEMI_CLOSE_HOUSE,CLOSE_HOUSE'],['location','Lokasi']]},
@@ -587,7 +589,7 @@ async function ensureLegacyData(){
 const NAV_SECTIONS=[
   {label:'Master Data',items:['master_peralatan_kandang','kandang','item','supplier_sapronak','supplier_daging','marketing_pelanggan','kontrak','standar_performa','reset_klasemen','karyawan','pengguna','perusahaan','expedisi_master']},
   {label:'Logistik',items:['inventori_fisik','logistik_kontrak','logistik_pembelian_mandiri','logistik_pengiriman','logistik_kiriman_luar','logistik_retur_luar','logistik_beli_peralatan','logistik_stok_barang','logistik_kirim_stok','logistik_laporan']},
-  {label:'Expedisi BRU',items:['expedisi_bru']},
+  
   {label:'Produksi / PPL',items:['chick_in','recording','kunjungan','estimasi','liga_abk','rekap_produksi','ppl_rhpp_view','laporan']},
   {label:'Marketing',items:['marketing_panen_kontrak','marketing_panen_mandiri','marketing_tambah_daging','marketing_laporan']},
   {label:'Keuangan',items:['rhpp','rhpp_history','finance_rhpp_real','bop','laba_rugi_kandang','perawatan_kandang','hutang_supplier','finance_pembelian_langsung','kasbon','cicilan','bop_umum','arus_kas','laporan_keuangan']},
@@ -673,7 +675,7 @@ function appNav(){
 
     const items=section.items;
     const logisticsNested=['logistik_retur','logistik_retur_sebagian','logistik_retur_luar','logistik_pakan_luar','logistik_doc_luar','logistik_ovk1_luar','logistik_beli_peralatan'];
-    const sectionActive=items.includes(tab)||(section.label==='Logistik'&&(logisticsNested.includes(tab)||['expedisi_usaha','logistik_laporan_expedisi'].includes(tab)));
+    const sectionActive=items.includes(tab)||(section.label==='Logistik'&&(logisticsNested.includes(tab)||['expedisi_usaha','expedisi_bru','logistik_laporan_expedisi'].includes(tab)));
     const open=sectionActive?' open':'';
     let itemHtml=items.map(key=>{
       if(section.label==='Produksi / PPL'&&key==='liga_abk'){
@@ -718,6 +720,7 @@ function appNav(){
       const expOpen=['expedisi_usaha','logistik_laporan_expedisi'].includes(tab)?' open':'';
       itemHtml+='<details class="nav-subgroup"'+expOpen+'><summary>Expedisi</summary><div class="nav-child-item">'+
         navButton('expedisi_usaha').replace('>'+esc(navLabel('expedisi_usaha')||'expedisi_usaha')+'<','>Data / Operasional<')+
+        navButton('expedisi_bru')+
         navButton('logistik_laporan_expedisi')+
         '</div></details>';
     }

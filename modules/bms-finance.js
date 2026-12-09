@@ -15,6 +15,9 @@ async function financeBopPage(){
 
   window.__financeBopState=window.__financeBopState||{barn:'',assignment:'',abk:'',filterBarn:'',filterAssignment:'',from:'',to:'',shown:false,editId:''};
   const st=window.__financeBopState;
+  const latestActiveAssignment=assignments.find(a=>a.active)||null;
+  if(!st.barn&&latestActiveAssignment){st.barn=latestActiveAssignment.barn_id;st.assignment=latestActiveAssignment.id;}
+  else if(st.barn&&!st.assignment){const activeForBarn=assignments.find(a=>a.active&&a.barn_id===st.barn);if(activeForBarn)st.assignment=activeForBarn.id;}
   const editRow=rows.find(x=>x.id===st.editId)||null;
   const selectedBarn=editRow?.barn_id||st.barn||'';
   const cycleOptions=selectedBarn?assignments.filter(a=>a.barn_id===selectedBarn):[];

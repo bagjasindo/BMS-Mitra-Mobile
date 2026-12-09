@@ -13,6 +13,7 @@ const sql=read('supabase/migrations/20261209074100_expedisi_bru_module.sql');
 const vehicleSql=read('supabase/migrations/20261209110000_expedisi_bru_link_existing_vehicle_master.sql');
 const cargoSql=read('supabase/migrations/20261209130000_expedisi_bru_master_cargo.sql');
 const tariffSql=read('supabase/migrations/20261209150000_expedisi_bru_tarif_per_kg.sql');
+const destinationSql=read('supabase/migrations/20261209_bru_trip_destinations_snapshot.sql');
 
 test('Expedisi BRU has a separate menu, route, and module loader',()=>{
   assert.doesNotMatch(main,/label:'Expedisi BRU',items:\['expedisi_bru'\]/);
@@ -24,14 +25,25 @@ test('Expedisi BRU has a separate menu, route, and module loader',()=>{
   assert.match(sw,/modules\/bms-expedition-bru\.js/);
 });
 
-test('Expedisi BRU does not reuse legacy Expedisi tables or destination tariff logic',()=>{
+test('Expedisi BRU uses the shared destination master for invoice display, not tariff calculation',()=>{
   assert.doesNotMatch(moduleSource,/finance_expedition_(trips|invoices|payments)/);
-  assert.doesNotMatch(moduleSource,/name="destination"|destination_id/);
+  assert.match(moduleSource,/db\.from\('expedition_destinations'\)\.select\('id,code,name'\)/);
+  assert.match(moduleSource,/name="destination_ids"/);
+  assert.match(moduleSource,/destination_names_snapshot/);
+  assert.match(moduleSource,/Tujuan/);
   assert.match(moduleSource,/last_area_id/);
   assert.match(moduleSource,/area_name_snapshot/);
   assert.match(moduleSource,/Tonase Aktual \(ton\)/);
   assert.match(moduleSource,/Berat tagih minimal 8\.000 kg/);
-  assert.doesNotMatch(moduleSource,/Tonase hanya informasi dan tidak mengubah tarif/);
+  assert.match(moduleSource,/Tarif INV tetap mengikuti <strong>area terakhir<\/strong>/);
+  assert.doesNotMatch(moduleSource,/destination_id:\s*[^,]+,\s*tariff/);
+});
+
+test('BRU destination names are stored as a display snapshot without changing the tariff basis',()=>{
+  assert.match(destinationSql,/add column if not exists destination_names_snapshot text not null default ''/i);
+  assert.match(moduleSource,/destination_names_snapshot:selectedDestinations\.map\(d=>d\.name\)/);
+  assert.match(moduleSource,/td\.destination_names_snapshot\|\|'-'/);
+  assert.match(moduleSource,/t\.destination_names_snapshot\|\|'-'/);
 });
 
 test('Expedisi BRU INV is calculated only from the area tariff snapshot',()=>{

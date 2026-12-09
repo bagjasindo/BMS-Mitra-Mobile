@@ -1,7 +1,7 @@
 {
-  "name": "Expedisi BRU Offline",
-  "short_name": "BRU",
-  "description": "Aplikasi Expedisi BRU offline dengan logo BMS",
+  "name": "BMS Express",
+  "short_name": "BMS Express",
+  "description": "Aplikasi BMS Express untuk administrasi surat jalan dan tagihan secara offline",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

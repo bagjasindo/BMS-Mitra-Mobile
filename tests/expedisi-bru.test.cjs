@@ -11,6 +11,7 @@ const index=read('index.html');
 const sw=read('sw.js');
 const sql=read('supabase/migrations/20261209074100_expedisi_bru_module.sql');
 const vehicleSql=read('supabase/migrations/20261209110000_expedisi_bru_link_existing_vehicle_master.sql');
+const cargoSql=read('supabase/migrations/20261209130000_expedisi_bru_master_cargo.sql');
 
 test('Expedisi BRU has a separate menu, route, and module loader',()=>{
   assert.doesNotMatch(main,/label:'Expedisi BRU',items:\['expedisi_bru'\]/);
@@ -59,4 +60,19 @@ test('Expedisi BRU uses the existing Expedisi vehicle master',()=>{
   assert.match(moduleSource,/vehicle_number:vehicle\.plate_number/);
   assert.match(vehicleSql,/references public\.expedition_vehicles\(id\) on delete set null/i);
   assert.match(vehicleSql,/expedisi_bru_trips_vehicle_id_idx/);
+});
+
+test('BRU masters are managed under Master Data and cargo dropdown uses master records',()=>{
+  assert.match(main,/expedisi_bru_master:\['ADMIN'\]/);
+  assert.match(main,/expedisi_bru_master/);
+  assert.match(main,/Master Expedisi BRU/);
+  assert.match(main,/items:\[[^\]]*expedisi_bru_master/);
+  assert.match(admin,/tab==='expedisi_bru_master'\)return expedisiBruMasterPage\(\)/);
+  assert.match(moduleSource,/async function expedisiBruMasterPage\(\)/);
+  assert.match(moduleSource,/db\.from\('expedisi_bru_cargos'\)/);
+  assert.match(moduleSource,/const cargoOptions=cargos\.map/);
+  assert.match(moduleSource,/\+cargoOptions\+/);
+  assert.doesNotMatch(moduleSource,/if\(canAdmin\)html\+='<section class="panel"><h3>Master Area & Tarif BRU/);
+  for(const cargo of ['CP Cirebon','NH Cirebon','COMFEED Cirebon'])assert.ok(cargoSql.includes("('"+cargo+"')"),cargo);
+  assert.match(cargoSql,/p\.role='ADMIN'/);
 });

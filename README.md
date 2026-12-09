@@ -26,3 +26,14 @@ Aturan rinci dan terkunci: [LOCKED_BUSINESS_RULES.md](./LOCKED_BUSINESS_RULES.md
 **Larangan:** jangan menukar sumber antar-menu, jangan menggunakan IP Liga ABK untuk mengisi IP Recording/Dashboard, dan jangan menggunakan IP Recording untuk menggantikan IP Rekap Produksi. Jika sumber yang semestinya belum tersedia, tampilkan belum tersedia/`-`; jangan mengambil angka dari menu lain.
 
 Perubahan aturan ini hanya boleh dilakukan dengan persetujuan eksplisit Owner dan wajib memperbarui dokumen aturan serta pengujian pengamannya.
+
+
+## Modul Expedisi BRU (terpisah)
+- Menu **Expedisi BRU** adalah modul baru yang berdiri sendiri; tidak memakai atau mengubah tabel `finance_expedition_*` milik Expedisi lama.
+- Data operasional, master area/tarif, INV, rincian INV, dan pembayaran BRU memakai tabel `expedisi_bru_*` tersendiri.
+- Dasar tarif INV hanya **area terakhir** yang dipilih pada perjalanan. Nama tujuan/kandang tidak menjadi dasar tarif dan tidak disimpan sebagai field tarif.
+- Kode area PKS yang disiapkan: 138 Dukupuntang/Rajagaluh, 144 Cingambul, 150 Bantarujeg/Malausma/Lemahsugih, 161 Wado/Ciamis. Nominal Rupiah belum diisi otomatis; Admin harus memasukkan nilai resmi PKS sebelum pengiriman dapat dibuat.
+- Nominal tarif disalin sebagai snapshot pada saat pengiriman dicatat; perubahan tarif master tidak mengubah transaksi lama.
+- Tonase dicatat sebagai informasi dan tidak mengubah nominal tarif area pada INV.
+- Hak akses: Admin mengelola area/tarif dan seluruh proses; Logistik input pengiriman; Keuangan membuat INV dan mencatat pembayaran; Owner hanya melihat.
+- Migration: `supabase/migrations/20261209074100_expedisi_bru_module.sql`; test guard: `tests/expedisi-bru.test.cjs`.

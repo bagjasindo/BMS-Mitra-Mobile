@@ -2233,15 +2233,7 @@ async function financeExpeditionBopPage(){
   const countDone=physicalTrips.filter(t=>autoTotalFor(t.id)>0).length;
   const countPending=physicalTrips.length-countDone;
 
-  let html='<section class="panel"><h3>BOP / Kas Jalan Expedisi</h3><p class="muted">Keuangan mencatat Kas Jalan saat diajukan sopir. Data otomatis masuk antrean Logistik dengan status MENUNGGU SURAT JALAN. Logistik melengkapi SJ/MTS setelah dokumen kembali.</p></section>'+
-    '<section class="panel"><h3>Input Kas Jalan</h3><form id="fxKasJalanForm" class="form-vertical">'+
-      '<label>Tanggal Jalan<input name="trip_date" type="date" required></label>'+
-      '<label>Sopir<select name="driver" required><option value="">Pilih Sopir</option>'+drivers.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.code+' · '+x.name)+'</option>').join('')+'</select></label>'+
-      '<label>Truk<select name="vehicle" required><option value="">Pilih Truk</option>'+vehicles.map(x=>'<option value="'+esc(x.plate_number)+'">'+esc(x.plate_number+(x.vehicle_type?' · '+x.vehicle_type:''))+'</option>').join('')+'</select></label>'+
-      '<label>Rute<select name="zone" required><option value="">Pilih Rute</option>'+routes.map(x=>'<option value="'+esc(x.route_name)+'">'+esc(x.code+' · '+x.route_name)+'</option>').join('')+'</select></label>'+
-      '<label>Nominal Kas Jalan<input name="amount" type="text" inputmode="decimal" data-number="1" placeholder="Contoh: 685.000" required></label>'+
-      '<label>Catatan<textarea name="notes" placeholder="Opsional"></textarea></label>'+
-      '<button type="submit">Simpan Kas Jalan</button></form></section>';
+  let html='<section class="panel"><h3>BOP Expedisi</h3><p class="muted">BOP hanya mencatat biaya operasional aktual untuk Trip/SJ yang sudah dibuat oleh Logistik. Kas Jalan bukan input BOP dan tidak dibuat dari halaman ini. Pilih Trip di bawah untuk mencatat atau mengoreksi biaya operasionalnya.</p></section>';
 
   if(selectedTrip){
     html+='<section class="panel"><h3>'+(selectedDone?'Koreksi BOP Expedisi':'Isi BOP Expedisi')+'</h3>'+
@@ -2272,16 +2264,6 @@ async function financeExpeditionBopPage(){
 
   layout(html);bindNumberInputs();if(err)msg(err.message);
   bindTableExportActions({tableId:'fxBopHistoryTable',printId:'fxBopHistoryPrint',pdfId:'fxBopHistoryPdf',excelId:'fxBopHistoryExcel',title:'BOP Expedisi',filename:'BOP_Expedisi',filterText:'Status '+bopFilter,dropLast:true});
-
-  const kasForm=document.getElementById('fxKasJalanForm');
-  if(kasForm){
-    const d=kasForm.elements.trip_date;if(d&&!d.value)d.value=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-    kasForm.onsubmit=async ev=>{ev.preventDefault();const fd=new FormData(kasForm),amount=normalizeInputID(fd.get('amount'));
-      if(amount===null||amount<=0)return msg('Nominal Kas Jalan harus lebih dari nol.');
-      const {error}=await db.rpc('finance_create_expedition_kas_jalan_v1',{p_trip_date:String(fd.get('trip_date')||''),p_driver:String(fd.get('driver')||''),p_vehicle:String(fd.get('vehicle')||''),p_zone:String(fd.get('zone')||''),p_amount:amount,p_notes:String(fd.get('notes')||'')||null});
-      if(error)return msg(error.message);await financeExpeditionBopPage();msg('Kas Jalan tersimpan dan masuk antrean Surat Jalan Logistik.',true);
-    };
-  }
 
   const filter=document.getElementById('fxBopStatusFilter');
   if(filter)filter.onchange=async()=>{

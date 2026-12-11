@@ -1,5 +1,5 @@
 const CACHE_PREFIX='bms-pwa-shell-';
-const CACHE_NAME=CACHE_PREFIX+'v2418-bru-master-menu';
+const CACHE_NAME=CACHE_PREFIX+'v2419-bru-invoice-controls';
 const SHELL=[
   './',
   './index.html',
@@ -14,7 +14,7 @@ const SHELL=[
   './modules/bms-master-logistics.js?v=2409-optional-shipping-sj',
   './modules/bms-production.js?v=2409-optional-shipping-sj',
   './modules/bms-finance.js?v=2419-bru-finance-integration',
-  './modules/bms-expedition-bru.js?v=2-bru-master-menu',
+  './modules/bms-expedition-bru.js?v=3-bru-invoice-controls',
   './modules/bms-inventory.js?v=2389-master-search',
   './modules/bms-performance.js?v=2394-admin-performance',
   './modules/bms-expedition-reports.js?v=2395-logistics-expedition',

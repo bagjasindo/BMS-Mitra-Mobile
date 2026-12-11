@@ -41,7 +41,7 @@ async function financeExpeditionBruPage(){
     return String(max+1).padStart(3,'0')+'/BMS/'+p[0]+'/'+p[1]+'/'+p[2];
   };
   const option=(items,value,label)=>'<option value="'+esc(value)+'">'+esc(label)+'</option>';
-  let html='<section class="panel"><h3>Ekspedisi BRU Majalengka</h3><p class="muted">Alur BRU mengikuti BMS Express: tarif per wilayah dalam Rp/kg, berat tagih minimum 8.000 kg, pilihan beberapa SJ untuk satu INV. Master kendaraan dan sopir memakai data BMS Mitra Mobile.</p><div class="rhpp-summary-cards">'+
+  let html='<section class="panel"><h3>Ekspedisi BRU Majalengka</h3><p class="muted">Alur BRU mengikuti BMS Express: tarif per wilayah dalam Rp/kg, tarif efektif menyesuaikan minimum PKS 8.000 kg untuk muatan di bawah 8 ton, dan beberapa SJ dapat digabung dalam satu INV. Master kendaraan dan sopir memakai data BMS Mitra Mobile.</p><div class="rhpp-summary-cards">'+
     '<div class="rhpp-summary-card"><span>Jumlah SJ</span><strong>'+trips.length+'</strong></div>'+
     '<div class="rhpp-summary-card"><span>Belum INV</span><strong>'+unbilled.length+'</strong></div>'+
     '<div class="rhpp-summary-card"><span>Total INV</span><strong>'+money(invoices.reduce((s,x)=>s+prodNum(x.total_amount),0))+'</strong></div>'+

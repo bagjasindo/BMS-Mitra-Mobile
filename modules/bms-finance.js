@@ -1139,19 +1139,22 @@ async function financeExpeditionMasterPage(){
       '<label>Kode<input name="code" readonly placeholder="Otomatis: DRV-001"></label>'+
       '<label>Nama Sopir<input name="name" required></label>'+
       '<label>No. HP<input name="phone"></label><label>No. SIM<input name="license_number"></label>'+
+      '<label>Skema Sopir<select name="settlement_type"><option value="COMPANY_VEHICLE">Kendaraan Perusahaan</option><option value="PERSONAL_VEHICLE">Kendaraan Pribadi (tanpa Kas Jalan/BOP)</option></select></label>'+
       '<label>Status<select name="active"><option value="true">Aktif</option><option value="false">Nonaktif</option></select></label>'+
       '<button type="submit">Simpan Sopir</button></form>'+
-      '<div class="tablewrap"><table id="expDriverTable"><thead><tr><th>Kode</th><th>Nama</th><th>HP</th><th>SIM</th><th>Status</th></tr></thead><tbody>'+
-      drivers.map(x=>'<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.phone||'-')+'</td><td>'+esc(x.license_number||'-')+'</td><td>'+(x.active?'AKTIF':'NONAKTIF')+'</td></tr>').join('')+
+      '<div class="tablewrap"><table id="expDriverTable"><thead><tr><th>Kode</th><th>Nama</th><th>HP</th><th>SIM</th><th>Skema</th><th>Status</th></tr></thead><tbody>'+
+      drivers.map(x=>'<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.phone||'-')+'</td><td>'+esc(x.license_number||'-')+'</td><td>'+((x.settlement_type||'COMPANY_VEHICLE')==='PERSONAL_VEHICLE'?'KENDARAAN PRIBADI':'KENDARAAN PERUSAHAAN')+'</td><td>'+(x.active?'AKTIF':'NONAKTIF')+'</td></tr>').join('')+
       '</tbody></table></div></section>'+
     '<section class="panel"><h3>Master Kendaraan</h3><form id="expVehicleForm" class="form-vertical">'+
       '<label>No. Polisi<input name="plate_number" required placeholder="D 9399 UA"></label>'+
       '<label>Jenis Kendaraan<input name="vehicle_type"></label>'+
       '<label>Kapasitas Qty<input name="capacity_qty" type="text" inputmode="decimal" data-number="1"></label>'+
+      '<label>Kepemilikan<select name="ownership_type"><option value="COMPANY">Milik Perusahaan</option><option value="PERSONAL">Milik Pribadi Sopir</option></select></label>'+
+      '<label>Sopir Penanggung Jawab<select name="assigned_driver_id"><option value="">Belum ditetapkan</option>'+drivers.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.code+' · '+x.name)+'</option>').join('')+'</select></label>'+
       '<label>Status<select name="active"><option value="true">Aktif</option><option value="false">Nonaktif</option></select></label>'+
       '<button type="submit">Simpan Kendaraan</button></form>'+
-      '<div class="tablewrap"><table id="expVehicleTable"><thead><tr><th>No. Polisi</th><th>Jenis</th><th>Kapasitas</th><th>Status</th></tr></thead><tbody>'+
-      vehicles.map(x=>'<tr><td>'+esc(x.plate_number)+'</td><td>'+esc(x.vehicle_type||'-')+'</td><td>'+prodFmt(x.capacity_qty||0,0)+'</td><td>'+(x.active?'AKTIF':'NONAKTIF')+'</td></tr>').join('')+
+      '<div class="tablewrap"><table id="expVehicleTable"><thead><tr><th>No. Polisi</th><th>Jenis</th><th>Kapasitas</th><th>Kepemilikan</th><th>Sopir</th><th>Status</th></tr></thead><tbody>'+
+      vehicles.map(x=>'<tr><td>'+esc(x.plate_number)+'</td><td>'+esc(x.vehicle_type||'-')+'</td><td>'+prodFmt(x.capacity_qty||0,0)+'</td><td>'+((x.ownership_type||'COMPANY')==='PERSONAL'?'PRIBADI':'PERUSAHAAN')+'</td><td>'+esc(drivers.find(d=>d.id===x.assigned_driver_id)?.name||'-')+'</td><td>'+(x.active?'AKTIF':'NONAKTIF')+'</td></tr>').join('')+
       '</tbody></table></div></section>'+
     '<section class="panel"><h3>Master Rute Expedisi</h3><form id="expRouteForm" class="form-vertical">'+
       '<label>Kode Rute<input name="code" readonly placeholder="Otomatis: RTE-001"></label>'+
@@ -1207,8 +1210,8 @@ async function financeExpeditionMasterPage(){
 
   if(profile?.role==='ADMIN'){
     const editGroups=[
-      {key:'Driver',rows:drivers,fields:['code','name','phone','license_number','active']},
-      {key:'Vehicle',rows:vehicles,fields:['plate_number','vehicle_type','capacity_qty','active']},
+      {key:'Driver',rows:drivers,fields:['code','name','phone','license_number','settlement_type','active']},
+      {key:'Vehicle',rows:vehicles,fields:['plate_number','vehicle_type','capacity_qty','ownership_type','assigned_driver_id','active']},
       {key:'Route',rows:routes,fields:['code','route_name','default_trip_price','active','notes']},
       {key:'Destination',rows:destinations,fields:['code','name','address','active','notes']},
       {key:'Customer',rows:customers,fields:['code','name','address','phone','tax_number','active']}
@@ -1250,8 +1253,8 @@ async function financeExpeditionMasterPage(){
     }
   }
 
-  attachListFilter({tableId:'expDriverTable',fields:[{label:'Kode',col:0,placeholder:'Cari kode'},{label:'Nama',col:1,placeholder:'Cari sopir'},{label:'Status',col:4,placeholder:'AKTIF / NONAKTIF'}]});
-  attachListFilter({tableId:'expVehicleTable',fields:[{label:'No. Polisi',col:0,placeholder:'Cari kendaraan'},{label:'Jenis',col:1,placeholder:'Cari jenis'},{label:'Status',col:3,placeholder:'AKTIF / NONAKTIF'}]});
+  attachListFilter({tableId:'expDriverTable',fields:[{label:'Kode',col:0,placeholder:'Cari kode'},{label:'Nama',col:1,placeholder:'Cari sopir'},{label:'Status',col:5,placeholder:'AKTIF / NONAKTIF'}]});
+  attachListFilter({tableId:'expVehicleTable',fields:[{label:'No. Polisi',col:0,placeholder:'Cari kendaraan'},{label:'Jenis',col:1,placeholder:'Cari jenis'},{label:'Status',col:5,placeholder:'AKTIF / NONAKTIF'}]});
   attachListFilter({tableId:'expRouteTable',fields:[{label:'Kode',col:0,placeholder:'Cari kode'},{label:'Rute',col:1,placeholder:'Cari rute'},{label:'Status',col:3,placeholder:'AKTIF / NONAKTIF'}]});
   attachListFilter({tableId:'expDestinationTable',fields:[{label:'Kode',col:0,placeholder:'Cari kode'},{label:'Tujuan',col:1,placeholder:'Cari tujuan'},{label:'Alamat',col:2,placeholder:'Cari alamat'},{label:'Status',col:3,placeholder:'AKTIF / NONAKTIF'}]});
   attachListFilter({tableId:'expCustomerTable',fields:[{label:'Kode',col:0,placeholder:'Cari kode'},{label:'Pelanggan',col:1,placeholder:'Cari pelanggan'},{label:'Status',col:4,placeholder:'AKTIF / NONAKTIF'}]});
@@ -1264,12 +1267,12 @@ async function financeExpeditionMasterPage(){
 
   const d=document.getElementById('expDriverForm');if(d)d.onsubmit=async ev=>{
     ev.preventDefault();const fd=new FormData(d);
-    const {error}=await saveExpMaster('expedition_drivers',d,{code:String(fd.get('code')||'').trim(),name:String(fd.get('name')||'').trim(),phone:String(fd.get('phone')||'')||null,license_number:String(fd.get('license_number')||'')||null,active:String(fd.get('active'))==='true'});
+    const {error}=await saveExpMaster('expedition_drivers',d,{code:String(fd.get('code')||'').trim(),name:String(fd.get('name')||'').trim(),phone:String(fd.get('phone')||'')||null,license_number:String(fd.get('license_number')||'')||null,settlement_type:String(fd.get('settlement_type')||'COMPANY_VEHICLE'),active:String(fd.get('active'))==='true'});
     if(error)return msg(error.message);await financeExpeditionMasterPage();msg('Master sopir tersimpan.',true);
   };
   const v=document.getElementById('expVehicleForm');if(v)v.onsubmit=async ev=>{
     ev.preventDefault();const fd=new FormData(v),cap=normalizeInputID(fd.get('capacity_qty'));
-    const {error}=await saveExpMaster('expedition_vehicles',v,{plate_number:String(fd.get('plate_number')||'').trim().toUpperCase(),vehicle_type:String(fd.get('vehicle_type')||'')||null,capacity_qty:cap,active:String(fd.get('active'))==='true'});
+    const {error}=await saveExpMaster('expedition_vehicles',v,{plate_number:String(fd.get('plate_number')||'').trim().toUpperCase(),vehicle_type:String(fd.get('vehicle_type')||'')||null,capacity_qty:cap,ownership_type:String(fd.get('ownership_type')||'COMPANY'),assigned_driver_id:String(fd.get('assigned_driver_id')||'')||null,active:String(fd.get('active'))==='true'});
     if(error)return msg(error.message);await financeExpeditionMasterPage();msg('Master kendaraan tersimpan.',true);
   };
   const r=document.getElementById('expRouteForm');if(r)r.onsubmit=async ev=>{

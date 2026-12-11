@@ -1525,7 +1525,7 @@ async function financeExpeditionBusinessPage(){
         '<label>MTS/SJ<input name="mts_sj" value="'+esc(selectedTripEdit.mts_sj||'')+'"></label>'+
         '<label>RR<input name="rr" value="'+esc(selectedTripEdit.rr||'')+'"></label>'+
         '<label>Sopir<select name="driver" required><option value="">Pilih Sopir</option>'+drivers.map(x=>'<option value="'+esc(x.name)+'" '+(selectedTripEdit.driver===x.name?'selected':'')+'>'+esc(x.code+' · '+x.name)+'</option>').join('')+'</select></label>'+
-        '<label>Truk<select name="vehicle" required><option value="">Pilih Kendaraan</option>'+vehicles.map(x=>'<option value="'+esc(x.plate_number)+'" '+(selectedTripEdit.vehicle===x.plate_number?'selected':'')+'>'+esc(x.plate_number+(x.vehicle_type?' · '+x.vehicle_type:''))+'</option>').join('')+'</select></label>'+
+        '<label>Truk<select name="vehicle" required><option value="">Pilih Kendaraan</option>'+vehicles.map(x=>'<option value="'+esc(x.plate_number)+'" '+(selectedTripEdit.vehicle===x.plate_number?'selected':'')+'>'+esc(x.plate_number+(x.vehicle_type?' · '+x.vehicle_type:''))+'</option>').join('')+'</select></label><p id="fxCorrectionCrewRuleHint" class="muted">Skema kendaraan mengikuti Master Sopir dan Master Kendaraan.</p>'+
         '<label>Zona / Rute<select name="route_id" required><option value="">Pilih Rute</option>'+routes.map(x=>'<option value="'+esc(x.id)+'" '+(selectedTripEdit.zone===x.route_name?'selected':'')+'>'+esc(x.code+' · '+x.route_name+' · Rp '+prodFmt(x.default_trip_price,0))+'</option>').join('')+'</select></label>'+
         '<input type="hidden" name="zone" value="'+esc(selectedTripEdit.zone||'')+'">'+
         '<fieldset><legend>Detail Tujuan / Muatan</legend>'+
@@ -1565,7 +1565,7 @@ async function financeExpeditionBusinessPage(){
         '<label>Tanggal<input name="trip_date" type="date" value="'+today+'" required></label>'+
         '<label>MTS/SJ<input name="mts_sj"></label><label>RR<input name="rr"></label>'+
         '<label>Sopir<select name="driver" required><option value="">Pilih Sopir</option>'+drivers.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.code+' · '+x.name)+'</option>').join('')+'</select></label>'+
-        '<label>Truk<select name="vehicle" required><option value="">Pilih Kendaraan</option>'+vehicles.map(x=>'<option value="'+esc(x.plate_number)+'">'+esc(x.plate_number+(x.vehicle_type?' · '+x.vehicle_type:''))+'</option>').join('')+'</select></label>'+
+        '<label>Truk<select name="vehicle" required><option value="">Pilih Kendaraan</option>'+vehicles.map(x=>'<option value="'+esc(x.plate_number)+'">'+esc(x.plate_number+(x.vehicle_type?' · '+x.vehicle_type:''))+'</option>').join('')+'</select></label><p id="fxCrewRuleHint" class="muted">Nanang: kendaraan pribadi, tanpa Kas Jalan/BOP. Arip Indirwan: kendaraan perusahaan.</p>'+
         '<label>Zona / Rute<select id="fxRouteSelect" name="route_id" required><option value="">Pilih Rute</option>'+routes.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.code+' · '+x.route_name+' · Rp '+prodFmt(x.default_trip_price,0))+'</option>').join('')+'</select></label>'+
         '<input type="hidden" name="zone">'+
         '<fieldset><legend>Detail Tujuan / Muatan</legend><p class="muted">Satu trip boleh memiliki beberapa kandang/tujuan. Harga trip tetap dihitung satu kali.</p>'+
@@ -1693,7 +1693,30 @@ async function financeExpeditionBusinessPage(){
 
   const reportPrint=document.getElementById('fxReportPrint');if(reportPrint)reportPrint.onclick=()=>printFinanceDocument('fxInvoiceReport','Laporan Invoice dan Piutang Expedisi');const fxReportExcel=document.getElementById('fxReportPrintExcel');if(fxReportExcel)fxReportExcel.onclick=()=>exportFinanceDocumentExcel('fxInvoiceReport','Laporan Invoice dan Piutang Expedisi');
 
+  const crewRuleError=(driverName,plate)=>{
+    const d=drivers.find(x=>x.name===driverName),v=vehicles.find(x=>x.plate_number===plate);
+    if(!d||!v)return 'Pilih sopir dan kendaraan dari Master Expedisi.';
+    const personal=(d.settlement_type||'COMPANY_VEHICLE')==='PERSONAL_VEHICLE';
+    const vehiclePersonal=(v.ownership_type||'COMPANY')==='PERSONAL';
+    if(personal!==vehiclePersonal)return personal?'Sopir ini wajib memakai kendaraan pribadi.':'Sopir ini wajib memakai kendaraan perusahaan.';
+    return '';
+  };
+  const bindCrewRule=(form,hintId)=>{
+    if(!form)return;
+    const hint=document.getElementById(hintId);
+    const sync=()=>{
+      const error=crewRuleError(String(form.elements.driver?.value||''),String(form.elements.vehicle?.value||''));
+      if(hint){hint.textContent=error||'Kepemilikan kendaraan sesuai Master Sopir dan Master Kendaraan.';hint.style.color=error?'#b42318':'';}
+      return error;
+    };
+    form.elements.driver?.addEventListener('change',sync);
+    form.elements.vehicle?.addEventListener('change',sync);
+    sync();
+    return sync;
+  };
   const tf=document.getElementById('fxTripForm');
+  const crewRuleCheck=bindCrewRule(tf,'fxCrewRuleHint');
+  const correctionCrewRuleCheck=bindCrewRule(document.getElementById('fxTripCorrectionForm'),'fxCorrectionCrewRuleHint');
   const routeSel=document.getElementById('fxRouteSelect');
   if(tf&&routeSel){
     const syncRoute=()=>{
@@ -1756,6 +1779,7 @@ async function financeExpeditionBusinessPage(){
 
   if(tf)tf.onsubmit=async ev=>{
     ev.preventDefault();const fd=new FormData(tf);
+    const crewError=crewRuleCheck?.();if(crewError)return msg(crewError);
     const tripPrice=normalizeInputID(fd.get('trip_price')),additional=normalizeInputID(fd.get('additional'))||0,deduction=normalizeInputID(fd.get('deduction'))||0;
     if(tripPrice===null||tripPrice<0||additional<0||deduction<0)return msg('Nilai trip tidak valid.');
     const detailRows=[...tf.querySelectorAll('.fx-destination-row')];
@@ -1825,6 +1849,7 @@ async function financeExpeditionBusinessPage(){
   const tripCorrection=document.getElementById('fxTripCorrectionForm');
   if(tripCorrection&&selectedTripEdit)tripCorrection.onsubmit=async ev=>{
     ev.preventDefault();const fd=new FormData(tripCorrection);
+    const crewError=correctionCrewRuleCheck?.();if(crewError)return msg(crewError);
     const route=routes.find(x=>x.id===String(fd.get('route_id')||''));
     const tripPrice=normalizeInputID(fd.get('trip_price')),additional=normalizeInputID(fd.get('additional'))||0,deduction=normalizeInputID(fd.get('deduction'))||0;
     if(!route||tripPrice===null||tripPrice<0||additional<0||deduction<0)return msg('Nilai atau rute trip tidak valid.');
@@ -2219,7 +2244,7 @@ async function financeExpeditionBopPage(){
   const autoRows=rows.filter(x=>x.reference==='AUTO_TRIP');
   const autoTotalFor=id=>autoRows.filter(x=>x.trip_id===id).reduce((n,x)=>n+prodNum(x.amount),0);
   const isHistorical=t=>String(t.reference||'').startsWith('HIST-BRU-')||String(t.zone||'').trim().toUpperCase()==='HISTORIS BRU';
-  const physicalTrips=trips.filter(t=>!isHistorical(t));
+  const physicalTrips=trips.filter(t=>!isHistorical(t)&&String(t.driver||'').trim().toLowerCase()!=='nanang');
 
   window.__fxBopFilter=window.__fxBopFilter||'BELUM';
   window.__fxBopSelected=window.__fxBopSelected||null;
@@ -2236,7 +2261,7 @@ async function financeExpeditionBopPage(){
   const countDone=physicalTrips.filter(t=>autoTotalFor(t.id)>0).length;
   const countPending=physicalTrips.length-countDone;
 
-  let html='<section class="panel"><h3>BOP Expedisi</h3><p class="muted">BOP hanya mencatat biaya operasional aktual untuk Trip/SJ yang sudah dibuat oleh Logistik. Kas Jalan bukan input BOP dan tidak dibuat dari halaman ini. Pilih Trip di bawah untuk mencatat atau mengoreksi biaya operasionalnya.</p></section>';
+  let html='<section class="panel"><h3>BOP Expedisi</h3><p class="muted">BOP hanya mencatat biaya operasional aktual untuk Trip/SJ yang sudah dibuat oleh Logistik. Kas Jalan bukan input BOP dan tidak dibuat dari halaman ini. Nanang menggunakan kendaraan pribadi sehingga tidak menerima Kas Jalan/BOP perusahaan; trip Nanang tidak ditampilkan untuk pencatatan BOP.</p></section>';
 
   if(selectedTrip){
     html+='<section class="panel"><h3>'+(selectedDone?'Koreksi BOP Expedisi':'Isi BOP Expedisi')+'</h3>'+

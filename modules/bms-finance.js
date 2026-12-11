@@ -2953,7 +2953,7 @@ async function financeCashflowPage(){
   const sourceOptions=[
     'RHPP REAL','BOP PRODUKSI','BOP UMUM','KASBON','CICILAN KASBON','GAJI ABK',
     'BAYAR HUTANG SUPPLIER','PENJUALAN MANDIRI','BAYAR SUPPLIER MANDIRI',
-    'PENDAPATAN EXPEDISI','BOP EXPEDISI','PERAWATAN KANDANG','PERAWATAN EXPEDISI',
+    'PENDAPATAN EXPEDISI','KAS JALAN BRU','PENGEMBALIAN KAS JALAN BRU','TAMBAHAN KAS JALAN BRU','BOP EXPEDISI','PERAWATAN KANDANG','PERAWATAN EXPEDISI',
     'BELI ASET','BELI UNTUK STOK'
   ];
   window.__financeCashflowState=window.__financeCashflowState||{from:'',to:'',barn:'',assignment:'',source:'',shown:false};

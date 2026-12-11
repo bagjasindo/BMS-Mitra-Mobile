@@ -1,5 +1,5 @@
 const CACHE_PREFIX='bms-pwa-shell-';
-const CACHE_NAME=CACHE_PREFIX+'v2420-bru-print-kasjalan';
+const CACHE_NAME=CACHE_PREFIX+'v2421-bru-cash-advance';
 const SHELL=[
   './',
   './index.html',
@@ -10,15 +10,15 @@ const SHELL=[
   './vendor/supabase-2.57.0.js',
   './bms-data-config.js?v=2386-classic-restored',
   './bms-core.js?v=2402-rhpp-transaction-details',
-  './main-2321.js?v=2411-bru-master-menu',
+  './main-2321.js?v=2421-bru-cash-advance',
   './modules/bms-master-logistics.js?v=2409-optional-shipping-sj',
   './modules/bms-production.js?v=2409-optional-shipping-sj',
-  './modules/bms-finance.js?v=2419-bru-finance-integration',
-  './modules/bms-expedition-bru.js?v=4-bru-print-kasjalan',
+  './modules/bms-finance.js?v=2420-bru-cash-advance',
+  './modules/bms-expedition-bru.js?v=5-bru-cash-advance',
   './modules/bms-inventory.js?v=2389-master-search',
   './modules/bms-performance.js?v=2394-admin-performance',
   './modules/bms-expedition-reports.js?v=2395-logistics-expedition',
-  './modules/bms-admin.js?v=2411-bru-master-menu',
+  './modules/bms-admin.js?v=2421-bru-cash-advance',
   './modules/bms-rhpp-details.js?v=2404-rhpp-all-harvest-rows',
   './modules/bms-rhpp-users.js?v=2404-rhpp-all-harvest-rows',
   './modules/bms-dashboard-reports.js?v=2414-recording-ip-fix',

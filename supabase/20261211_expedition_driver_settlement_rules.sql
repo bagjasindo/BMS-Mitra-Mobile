@@ -215,7 +215,8 @@ begin
   if exists(select 1 from public.finance_expedition_driver_payouts p where p.invoice_id=old.invoice_id) then
     raise exception 'Penerimaan tidak dapat diubah/dihapus setelah hak sopir dibayarkan. Koreksi hak sopir terlebih dahulu.';
   end if;
-  return case when tg_op='DELETE' then old else new end;
+  if tg_op='DELETE' then return old; end if;
+  return new;
 end $$;
 drop trigger if exists trg_prevent_paid_expedition_payment_edit on public.finance_expedition_payments;
 create trigger trg_prevent_paid_expedition_payment_edit

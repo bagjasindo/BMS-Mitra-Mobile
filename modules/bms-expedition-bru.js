@@ -4,15 +4,16 @@ async function financeExpeditionBruPage(){
   const canFinance=['ADMIN','KEUANGAN'].includes(role);
   const canMaster=role==='ADMIN';
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const invoiceReadAllowed=['ADMIN','KEUANGAN','OWNER'].includes(role);
   const [ar,dr,vr,cr,tr,ir,pr,iir]=await Promise.all([
     db.from('expedisi_bru_areas').select('*').order('area_name'),
     db.from('expedition_drivers').select('id,code,name,active').eq('active',true).order('name'),
     db.from('expedition_vehicles').select('id,plate_number,vehicle_type,active').eq('active',true).order('plate_number'),
     db.from('expedisi_bru_cargos').select('*').eq('active',true).order('cargo_name'),
     db.from('expedisi_bru_trips').select('*').order('trip_date',{ascending:false}).order('created_at',{ascending:false}),
-    db.from('expedisi_bru_invoices').select('*').order('invoice_date',{ascending:false}).order('created_at',{ascending:false}),
-    db.from('expedisi_bru_payments').select('*').order('paid_on',{ascending:false}).order('created_at',{ascending:false}),
-    db.from('expedisi_bru_invoice_items').select('*')
+    invoiceReadAllowed?db.from('expedisi_bru_invoices').select('*').order('invoice_date',{ascending:false}).order('created_at',{ascending:false}):Promise.resolve({data:[],error:null}),
+    invoiceReadAllowed?db.from('expedisi_bru_payments').select('*').order('paid_on',{ascending:false}).order('created_at',{ascending:false}):Promise.resolve({data:[],error:null}),
+    invoiceReadAllowed?db.from('expedisi_bru_invoice_items').select('*'):Promise.resolve({data:[],error:null})
   ]);
   const areas=ar.data||[],drivers=dr.data||[],vehicles=vr.data||[],cargos=cr.data||[],trips=tr.data||[],invoices=ir.data||[],payments=pr.data||[],invoiceItems=iir.data||[];
   const err=[ar,dr,vr,cr,tr,ir,pr,iir].find(x=>x.error)?.error;
@@ -22,7 +23,7 @@ async function financeExpeditionBruPage(){
   const itemsFor=id=>invoiceItems.filter(x=>x.invoice_id===id);
   const paidFor=id=>payments.filter(x=>x.invoice_id===id).reduce((s,x)=>s+prodNum(x.amount),0);
   const invoiceForTrip=id=>invoiceItems.find(x=>x.trip_id===id)?.invoice_id||'';
-  const isBilled=t=>!!invoiceForTrip(t.id);
+  const isBilled=t=>invoiceReadAllowed?!!invoiceForTrip(t.id):t.status==='SUDAH_INV';
   const totalFor=t=>prodNum(t.tariff_amount_snapshot);
   const outstanding=i=>Math.max(0,prodNum(i.total_amount)-paidFor(i.id));
   const editId=window.__bruTripEdit||'';

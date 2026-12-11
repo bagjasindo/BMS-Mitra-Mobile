@@ -37,3 +37,52 @@ Perubahan aturan ini hanya boleh dilakukan dengan persetujuan eksplisit Owner da
 - Tonase dicatat untuk validasi. Rumus final INV menunggu verifikasi standar muatan 8 ton dan aturan muatan kurang/lebih dari PKS; nominal tarif dibiarkan kosong agar tidak menerbitkan INV dengan asumsi yang belum terbukti.
 - Hak akses: Admin mengelola area/tarif dan seluruh proses; Logistik input pengiriman; Keuangan membuat INV dan mencatat pembayaran; Owner hanya melihat.
 - Migration: `supabase/migrations/20261209074100_expedisi_bru_module.sql`; test guard: `tests/expedisi-bru.test.cjs`.
+
+
+## Catatan Perbaikan Expedisi — Lanjutan Audit 2026-12-11
+
+Dokumen ini menjadi daftar kerja untuk sesi perbaikan Expedisi berikutnya. **Pengerjaan wajib satu menu per satu menu**, bukan merombak seluruh menu sekaligus. Selesaikan audit, perbaikan, dan pengujian satu menu sebelum berpindah ke menu berikutnya. Ikuti aturan bisnis yang telah disepakati dan dikunci; jangan mengubahnya diam-diam.
+
+### Prinsip wajib
+- Bounty dan BRU tetap memiliki sumber transaksi, tabel, perhitungan, dan alur masing-masing. Tampilan boleh konsisten, tetapi data dan proses tidak boleh tercampur.
+- Pertahankan seluruh transaksi historis. Jangan menghapus, mengarang, atau mengubah atribusi sopir/kendaraan historis tanpa persetujuan Owner.
+- Jangan membuat penerimaan, pajak, hak sopir, BOP, Kas Jalan, atau pembayaran tercatat dua kali.
+- Aturan Nanang: kendaraan pribadi; tidak menerima Kas Jalan/BOP perusahaan; setiap SJ Nanang yang lunas menimbulkan pendapatan perusahaan Rp100.000/SJ; hak bersih Nanang dihitung proporsional dari kas bersih setelah pajak dikurangi Rp100.000 per SJ Nanang.
+- Aturan Arip Indirwan: menggunakan kendaraan perusahaan; tidak ada setoran Rp100.000/SJ dan tidak ada pembayaran hak sopir terpisah; bagian bersihnya menjadi pendapatan perusahaan.
+- Satu INV boleh berisi beberapa SJ dari beberapa sopir.
+- Pelunasan Bounty mengikuti aturan yang disepakati: satu kali penerimaan aktual; pajak otomatis sebesar nilai invoice dikurangi kas aktual yang diterima; INV langsung lunas. Jangan menerapkan aturan Bounty ini ke BRU jika alur BRU yang berlaku berbeda.
+- Hak sopir yang sudah menjadi kewajiban P&L diakui sesuai aturan akrual; arus kas keluar hanya dicatat ketika pembayaran hak sopir benar-benar dilakukan.
+
+### Urutan kerja per menu
+1. **Expedisi — Master Sopir & Kendaraan:** periksa kepemilikan kendaraan, penugasan sopir, tipe settlement, validasi pasangan sopir-kendaraan, dan hak akses.
+2. **Expedisi — Trip / Surat Jalan:** periksa input, edit, validasi SJ, beberapa tujuan dalam satu SJ, relasi trip ke invoice, dan pencegahan duplikasi.
+3. **Expedisi — Invoice:** periksa pembentukan INV dari SJ, satu INV berisi beberapa SJ/sopir, rincian tarif per area, total, status, dan larangan memasukkan SJ ganda.
+4. **Expedisi — Penerimaan:** audit form, validasi, penyimpanan, pajak, status lunas, piutang, riwayat, koreksi, dan keterkaitan arus kas.
+5. **Expedisi — Hak Sopir:** cocokkan pembagian per SJ/sopir, pajak proporsional, potongan Nanang Rp100.000/SJ, hak perusahaan, pembayaran aktual, serta penguncian transaksi setelah dibayar.
+6. **Expedisi — Kas Jalan & BOP:** pastikan hanya sopir/kendaraan yang berhak menerima biaya perusahaan; cek sumber, bukti, relasi trip, dan pencegahan input ganda.
+7. **Expedisi — Perawatan Kendaraan:** periksa kendaraan, tanggal, kategori, nilai, bukti, dan sumber biaya.
+8. **Laporan Expedisi:** cocokkan Pendapatan, Penerimaan, Piutang, BOP, Perawatan, Hak Sopir, Buku Besar, dan Laba/Rugi dengan transaksi sumber.
+9. **Ekspor & cetak:** uji PDF, Excel, filter tanggal, filter pelanggan/sopir/kendaraan/rute, total, dan kesesuaian dengan tampilan.
+10. **Audit akhir:** jalankan uji lintas-menu dan rekonsiliasi angka; pastikan Bounty dan BRU tidak saling memengaruhi.
+
+### Temuan awal — menu Penerimaan Expedisi
+Temuan ini berasal dari pemeriksaan kode saat audit 2026-12-11; belum ada perubahan kode maupun database.
+
+- Form penerimaan Bounty dan BRU berada pada bagian terpisah, sementara ringkasan/daftar invoice digabung. Alur perlu dibuat jelas agar pengguna tidak salah memilih sumber transaksi.
+- Form Bounty belum menampilkan rincian invoice, kas diterima, pajak otomatis, total penyelesaian, dan sisa piutang sebagai simulasi yang mudah diperiksa sebelum simpan.
+- Validasi nominal pada handler Bounty membandingkan input dengan total invoice, bukan secara eksplisit dengan sisa piutang saat ini. Perlu validasi ulang yang aman di sisi database agar tidak terjadi pelunasan melebihi sisa.
+- Daftar pilihan invoice Bounty perlu diperiksa kembali terhadap status, pembayaran yang sudah ada, dan invoice yang masih memenuhi syarat; jangan hanya mengandalkan filter UI.
+- Riwayat penerimaan saat ini menampilkan riwayat pembayaran Bounty; pembayaran BRU ditampilkan pada tabel terpisah. Pastikan pengguna dapat membedakan sumber transaksi dan memperoleh riwayat yang lengkap tanpa mencampur pencatatan.
+- Edit/koreksi dan hapus transaksi harus tetap mengikuti penguncian pembayaran historis serta larangan mengubah pembayaran yang sudah terkait pembayaran hak sopir.
+- Sebelum perbaikan, telusuri fungsi database/RPC, aturan pajak, status invoice, ringkasan piutang, dan cashflow. Jangan menyelesaikan masalah hanya dengan mengubah tampilan form.
+
+### Standar selesai untuk setiap menu
+- Alur pengguna dan sumber data sudah dipetakan.
+- Aturan bisnis yang berlaku sudah dicocokkan dengan kode dan database.
+- Form memiliki validasi input dan pesan kesalahan yang jelas.
+- Simpan/edit/koreksi tidak menghasilkan transaksi ganda.
+- Nilai pada daftar, ringkasan, laporan, dan arus kas saling cocok.
+- Transaksi historis dan aturan menu lain tetap aman.
+- Pengujian otomatis terkait lulus; hasil audit dan commit dicatat sebelum lanjut ke menu berikutnya.
+
+**Status:** catatan kerja dibuat. Belum ada perubahan aplikasi, database, atau data transaksi. Mulai sesi berikutnya dari menu **Penerimaan Expedisi** dan tuntaskan menu tersebut terlebih dahulu sebelum berpindah ke menu lain.

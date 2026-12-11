@@ -52,3 +52,27 @@ async function logisticsExpeditionReportPage(){
   document.getElementById('expLogReset').onclick=()=>{form.reset();form.elements.from.value='';form.elements.to.value='';renderReport();};
   renderReport();
 }
+
+
+function expeditionDriverSettlementModel(input={}){
+  const trips=Array.isArray(input.trips)?input.trips:[];
+  const driverName=String(input.driverName||'Nanang').trim().toLowerCase();
+  const feePerTrip=Number.isFinite(Number(input.feePerTrip))?Number(input.feePerTrip):100000;
+  const numeric=v=>Number.isFinite(Number(v))?Number(v):0;
+  const driverTrips=trips.filter(t=>String(t.driver||'').trim().toLowerCase()===driverName);
+  const tripValue=t=>numeric(t.trip_price)+numeric(t.additional)-numeric(t.deduction);
+  const invoiceTotal=Math.max(0,numeric(input.invoiceTotal));
+  const grossShare=driverTrips.reduce((n,t)=>n+tripValue(t),0);
+  const cashReceived=Math.max(0,numeric(input.cashReceived));
+  const taxDeduction=Math.max(0,numeric(input.taxDeduction));
+  const ratio=invoiceTotal>0?grossShare/invoiceTotal:0;
+  const taxShare=taxDeduction*ratio;
+  const netCashShare=cashReceived*ratio;
+  const companyFee=driverTrips.length*feePerTrip;
+  const valid=driverTrips.length===0||invoiceTotal>0&&netCashShare+0.0001>=companyFee;
+  return {
+    driverName:input.driverName||'Nanang',sjCount:driverTrips.length,invoiceTotal,grossShare,
+    taxShare,netCashShare,companyFee,payoutDue:driverTrips.length?Math.max(0,netCashShare-companyFee):0,
+    valid,reason:valid?'': 'Bagian kas bersih sopir lebih kecil dari potongan perusahaan per SJ.'
+  };
+}

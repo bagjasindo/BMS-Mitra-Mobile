@@ -36,7 +36,7 @@ async function financeExpeditionBruPage(){
   const formatDate=s=>s?prodDateId(s):'-';
   const nextBruInvoiceNumber=invoiceDate=>{
     let max=0;
-    for(const inv of invoices){const m=String(inv.invoice_number||'').match(/^(\\d+)\\/BMS\\/\\d{4}\\/\\d{2}\\/\\d{2}$/);if(m)max=Math.max(max,Number(m[1])||0);}
+    for(const inv of invoices){const m=String(inv.invoice_number||'').match(/^(\d+)\/BMS\/\d{4}\/\d{2}\/\d{2}$/);if(m)max=Math.max(max,Number(m[1])||0);}
     const p=String(invoiceDate||today).split('-');
     return String(max+1).padStart(3,'0')+'/BMS/'+p[0]+'/'+p[1]+'/'+p[2];
   };

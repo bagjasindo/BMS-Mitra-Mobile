@@ -1334,9 +1334,9 @@ async function financeExpeditionPaymentPage(){
     const i=invoices.find(x=>x.id===id),x=summaries.find(v=>v.invoice_id===id);
     return i?i.invoice_number+' · '+i.customer_name+' · Sisa Rp '+prodFmt(x?.receivable||0,0):'-';
   };
-  const totalInvoice=summaries.reduce((n,x)=>n+prodNum(x.invoice_total),0);
-  const totalPaid=summaries.reduce((n,x)=>n+prodNum(x.paid_total),0);
-  const totalReceivable=summaries.reduce((n,x)=>n+prodNum(x.receivable),0);
+  const totalInvoice=summaries.reduce((n,x)=>n+prodNum(x.invoice_total),0)+bruInvoices.reduce((n,x)=>n+prodNum(x.total_amount),0);
+  const totalPaid=summaries.reduce((n,x)=>n+prodNum(x.paid_total),0)+bruPayments.reduce((n,x)=>n+prodNum(x.amount),0);
+  const totalReceivable=summaries.reduce((n,x)=>n+prodNum(x.receivable),0)+bruInvoices.reduce((n,x)=>n+bruOutstanding(x),0);
   window.__fxPaymentEdit=window.__fxPaymentEdit||'';
   window.__fxPaymentHistory=window.__fxPaymentHistory||{from:'',to:'',shown:false};
   const fxHistoryState=window.__fxPaymentHistory;

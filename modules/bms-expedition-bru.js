@@ -34,6 +34,12 @@ async function financeExpeditionBruPage(){
   window.__bruSelectedTrips=selectedIds;
   const unbilled=trips.filter(t=>!isBilled(t)&&t.status!=='BATAL');
   const formatDate=s=>s?prodDateId(s):'-';
+  const nextBruInvoiceNumber=invoiceDate=>{
+    let max=0;
+    for(const inv of invoices){const m=String(inv.invoice_number||'').match(/^(\\d+)\\/BMS\\/\\d{4}\\/\\d{2}\\/\\d{2}$/);if(m)max=Math.max(max,Number(m[1])||0);}
+    const p=String(invoiceDate||today).split('-');
+    return String(max+1).padStart(3,'0')+'/BMS/'+p[0]+'/'+p[1]+'/'+p[2];
+  };
   const option=(items,value,label)=>'<option value="'+esc(value)+'">'+esc(label)+'</option>';
   let html='<section class="panel"><h3>Ekspedisi BRU Majalengka</h3><p class="muted">Alur BRU mengikuti BMS Express: tarif per wilayah dalam Rp/kg, berat tagih minimum 8.000 kg, pilihan beberapa SJ untuk satu INV. Master kendaraan dan sopir memakai data BMS Mitra Mobile.</p><div class="rhpp-summary-cards">'+
     '<div class="rhpp-summary-card"><span>Jumlah SJ</span><strong>'+trips.length+'</strong></div>'+
@@ -114,7 +120,7 @@ async function financeExpeditionBruPage(){
     ev.preventDefault();const fd=new FormData(invoiceForm),ids=fd.getAll('trip_ids').map(String).filter(Boolean),chosen=unbilled.filter(t=>ids.includes(t.id));
     if(!chosen.length)return msg('Pilih minimal satu Surat Jalan.');
     const total=chosen.reduce((s,t)=>s+totalFor(t),0);
-    const {data:inv,error}=await db.from('expedisi_bru_invoices').insert({invoice_date:String(fd.get('invoice_date')),due_date:String(fd.get('due_date')||'')||null,total_amount:total,status:'TERBIT',notes:String(fd.get('notes')||'').trim()||null}).select('*').single();
+    const {data:inv,error}=await db.from('expedisi_bru_invoices').insert({invoice_number:nextBruInvoiceNumber(String(fd.get('invoice_date'))),invoice_date:String(fd.get('invoice_date')),due_date:String(fd.get('due_date')||'')||null,total_amount:total,status:'TERBIT',notes:String(fd.get('notes')||'').trim()||null}).select('*').single();
     if(error)return msg(error.message);
     const rows=chosen.map(t=>({invoice_id:inv.id,trip_id:t.id,area_name_snapshot:t.area_name_snapshot,tariff_code_snapshot:t.tariff_code_snapshot||null,tariff_amount_snapshot:t.tariff_amount_snapshot,amount:totalFor(t),tariff_per_kg_snapshot:t.tariff_per_kg_snapshot,billable_weight_kg_snapshot:t.billable_weight_kg_snapshot}));
     const inserted=await db.from('expedisi_bru_invoice_items').insert(rows);

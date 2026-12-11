@@ -1321,20 +1321,22 @@ async function financeExpeditionMasterPage(){
 
 
 async function financeExpeditionPaymentPage(){
-  const [ir,sr,pr,bruIr,bruPr,payoutR]=await Promise.all([
+  const [ir,sr,pr,bruIr,bruPr,payoutR,editableR,shareR]=await Promise.all([
     db.from('finance_expedition_invoices').select('*').order('invoice_date',{ascending:false}).order('created_at',{ascending:false}),
     db.rpc('finance_expedition_summary_v1'),
     db.from('finance_expedition_payments').select('*').order('paid_on',{ascending:false}).order('created_at',{ascending:false}),
     db.from('expedisi_bru_invoices').select('*').order('invoice_date',{ascending:false}).order('created_at',{ascending:false}),
     db.from('expedisi_bru_payments').select('*').order('paid_on',{ascending:false}).order('created_at',{ascending:false}),
-    db.rpc('finance_expedition_driver_payout_preview_v1')
+    db.rpc('finance_expedition_driver_payout_preview_v1'),
+    db.rpc('finance_expedition_payment_editable_ids_v1'),
+    db.rpc('finance_expedition_driver_invoice_shares_v1')
   ]);
-  const invoices=ir.data||[],summaries=sr.data||[],payments=pr.data||[],bruInvoices=bruIr.data||[],bruPayments=bruPr.data||[],payoutPreview=payoutR.data||[];
+  const invoices=ir.data||[],summaries=sr.data||[],payments=pr.data||[],bruInvoices=bruIr.data||[],bruPayments=bruPr.data||[],payoutPreview=payoutR.data||[],editablePaymentIds=new Set((editableR.data||[]).map(x=>x.payment_id)),driverShares=shareR.data||[];
   const bruPaidFor=id=>bruPayments.filter(x=>x.invoice_id===id).reduce((n,x)=>n+prodNum(x.amount),0);
   const bruTaxFor=id=>bruPayments.filter(x=>x.invoice_id===id).reduce((n,x)=>n+prodNum(x.tax_deduction),0);
   const bountyTaxFor=id=>payments.filter(x=>x.invoice_id===id).reduce((n,x)=>n+prodNum(x.tax_deduction),0);
   const bruOutstanding=i=>Math.max(0,prodNum(i.total_amount)-bruPaidFor(i.id)-bruTaxFor(i.id));
-  const err=[ir,sr,pr,bruIr,bruPr,payoutR].find(x=>x.error)?.error;
+  const err=[ir,sr,pr,bruIr,bruPr,payoutR,editableR,shareR].find(x=>x.error)?.error;
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const invoiceLabel=id=>{
     const i=invoices.find(x=>x.id===id),x=summaries.find(v=>v.invoice_id===id);
@@ -1354,7 +1356,9 @@ async function financeExpeditionPaymentPage(){
     (!fxHistoryState.from||String(p.paid_on||'')>=fxHistoryState.from)&&
     (!fxHistoryState.to||String(p.paid_on||'')<=fxHistoryState.to)
   ):[];
-  const editPayment=payments.find(x=>x.id===window.__fxPaymentEdit)||null;
+  const requestedPayment=payments.find(x=>x.id===window.__fxPaymentEdit)||null;
+  const editPayment=requestedPayment&&editablePaymentIds.has(requestedPayment.id)?requestedPayment:null;
+  if(requestedPayment&&!editPayment)window.__fxPaymentEdit='';
 
   let html='<section class="panel"><h3>Penerimaan Expedisi</h3><p class="muted">Khusus Keuangan / Administrator. Pembayaran otomatis mengurangi piutang invoice Expedisi.</p>'+
     '<div class="rhpp-summary-cards">'+
@@ -1365,7 +1369,7 @@ async function financeExpeditionPaymentPage(){
     '</div></section>'+
     '<section class="panel"><h3>'+(editPayment?'Edit Penerimaan Expedisi':'Catat Pembayaran')+'</h3><form id="fxPaymentForm" class="form-vertical">'+
       '<label>Invoice<select name="invoice_id" required><option value="">Pilih Invoice</option>'+
-        summaries.filter(x=>(prodNum(x.receivable)>0||x.invoice_id===editPayment?.invoice_id)&&x.status!=="VOID").map(x=>'<option value="'+esc(x.invoice_id)+'" '+(editPayment?.invoice_id===x.invoice_id?'selected':'')+'>'+esc(invoiceLabel(x.invoice_id))+'</option>').join('')+
+        summaries.filter(x=>((prodNum(x.receivable)>0&&!payments.some(p=>p.invoice_id===x.invoice_id))||x.invoice_id===editPayment?.invoice_id)&&x.status!=="VOID").map(x=>'<option value="'+esc(x.invoice_id)+'" '+(editPayment?.invoice_id===x.invoice_id?'selected':'')+'>'+esc(invoiceLabel(x.invoice_id))+'</option>').join('')+
       '</select></label>'+
       '<label>Tanggal Bayar<input name="paid_on" type="date" value="'+esc(editPayment?.paid_on||today)+'" required></label>'+
       '<label>Nominal<input name="amount" type="text" inputmode="decimal" data-number="1" value="'+(editPayment?fmtNumber(editPayment.amount):'')+'" required></label>'+
@@ -1378,9 +1382,9 @@ async function financeExpeditionPaymentPage(){
       combinedInvoiceRows.map(x=>'<tr><td>'+esc(x.source)+'</td><td>'+esc(x.number)+'</td><td>'+esc(x.customer)+'</td><td>Rp '+prodFmt(x.total,0)+'</td><td>Rp '+prodFmt(x.paid,0)+'</td><td>Rp '+prodFmt(x.tax,0)+'</td><td><strong>Rp '+prodFmt(x.outstanding,0)+'</strong></td><td>'+esc(x.status)+'</td></tr>').join('')+
     '</tbody></table></div>'+(combinedInvoiceRows.length?'':'<p class="muted">Belum ada invoice Expedisi.</p>')+'</section>'+
     '<section class="panel"><h3>Hak Nanang dari INV yang Sudah Dibayar</h3><p class="muted">Bagian kas bersih dibagi proporsional menurut nilai SJ. Hak Nanang adalah bagian kas bersih Nanang dikurangi Rp100.000 untuk setiap SJ Nanang yang dibayar. Pembayaran hak sopir dicatat satu kali sebagai pengeluaran kas.</p>'+
-      '<div class="tablewrap"><table><thead><tr><th>INV</th><th>Jumlah SJ Nanang</th><th>Bagian Kas Bersih</th><th>Pajak Proporsional</th><th>Bagian Perusahaan</th><th>Hak Nanang</th><th>Status</th></tr></thead><tbody>'+
-      payoutPreview.map(x=>'<tr><td>'+esc(x.invoice_number)+'</td><td>'+prodFmt(x.nanang_sj_count,0)+'</td><td>Rp '+prodFmt(x.nanang_net_cash_share,0)+'</td><td>Rp '+prodFmt(x.nanang_tax_share,0)+'</td><td>Rp '+prodFmt(x.company_fee,0)+'</td><td><strong>Rp '+prodFmt(x.payout_due,0)+'</strong></td><td>'+(x.payout_id?'DIBAYAR '+prodDateId(x.payout_paid_on):'<span class="finance-status finance-status-wait">MENUNGGU PEMBAYARAN</span>')+'</td></tr>').join('')+
-      '</tbody></table></div>'+(payoutPreview.length?'':'<p class="muted">Belum ada INV Bounty yang lunas dan memuat SJ Nanang sejak aturan ini berlaku.</p>')+
+      '<div class="tablewrap"><table><thead><tr><th>INV</th><th>Sopir</th><th>Jumlah SJ</th><th>Bagian Bruto</th><th>Pajak Proporsional</th><th>Bagian Kas Bersih</th><th>Hak Perusahaan</th><th>Hak Sopir</th><th>Status</th></tr></thead><tbody>'+
+      driverShares.map(x=>'<tr><td>'+esc(x.invoice_number)+'</td><td>'+esc(x.driver_name)+'</td><td>'+prodFmt(x.sj_count,0)+'</td><td>Rp '+prodFmt(x.gross_share,0)+'</td><td>Rp '+prodFmt(x.tax_share,0)+'</td><td>Rp '+prodFmt(x.net_cash_share,0)+'</td><td>Rp '+prodFmt(x.company_retained,0)+'</td><td><strong>Rp '+prodFmt(x.driver_payout,0)+'</strong></td><td>'+(x.driver_name.toLowerCase()==='nanang'?(x.payout_paid?'DIBAYAR '+prodDateId(x.payout_paid_on):'MENUNGGU PEMBAYARAN'):'MENJADI PENDAPATAN PERUSAHAAN')+'</td></tr>').join('')+
+      '</tbody></table></div>'+(driverShares.length?'':'<p class="muted">Belum ada INV Bounty yang lunas sejak aturan ini berlaku.</p>')+
       '<form id="fxDriverPayoutForm" class="form-vertical compact-form"><h4>Catat Pembayaran Hak Nanang</h4>'+
       '<label>INV<select name="invoice_id" required><option value="">Pilih INV yang belum dibayarkan hak sopir</option>'+payoutPreview.filter(x=>!x.payout_id).map(x=>'<option value="'+esc(x.invoice_id)+'" '+(window.__fxDriverPayoutInvoice===x.invoice_id?'selected':'')+'>'+esc(x.invoice_number+' · Hak Rp '+prodFmt(x.payout_due,0))+'</option>').join('')+'</select></label>'+
       '<label>Tanggal Dibayar<input name="paid_on" type="date" value="'+today+'" required></label>'+
@@ -1396,7 +1400,7 @@ async function financeExpeditionPaymentPage(){
         '<label>Tanggal Sampai<input type="date" name="to" value="'+esc(fxHistoryState.to||'')+'"></label>'+
         '<div class="inline-actions"><button type="submit">Tampilkan</button><button type="button" id="fxPaymentHistoryReset">Reset</button></div>'+
       '</form>'+
-      (fxHistoryState.shown?'<div class="report-actions"><button type="button" id="fxPaymentHistoryPrint">Cetak</button> <button type="button" id="fxPaymentHistoryPdf">PDF</button> <button type="button" id="fxPaymentHistoryExcel">Excel</button></div><div class="tablewrap"><table id="fxPaymentHistoryTable"><thead><tr><th>Tanggal</th><th>Invoice</th><th>Metode</th><th>Nominal</th><th>Pajak</th><th>Referensi</th><th>Aksi</th></tr></thead><tbody>'+fxHistoryRows.map(p=>{const i=invoices.find(x=>x.id===p.invoice_id),locked=payoutPreview.some(x=>x.invoice_id===p.invoice_id&&x.payout_id);return '<tr><td>'+prodDateId(p.paid_on)+'</td><td>'+esc(i?.invoice_number||'-')+'</td><td>'+esc(p.method||'-')+'</td><td>Rp '+prodFmt(p.amount,0)+'</td><td>Rp '+prodFmt(p.tax_deduction||0,0)+'</td><td>'+esc(p.reference||'-')+'</td><td><div class="inline-actions">'+(locked?'<span class="muted">Terkunci · hak sopir sudah dibayar</span>':'<button type="button" data-edit-exp-payment="'+esc(p.id)+'">Edit</button>'+adminDeleteTxnButton('finance_expedition_payments',p.id))+'</div></td></tr>';}).join('')+'</tbody></table></div>'+(fxHistoryRows.length?'':'<p class="muted">Data riwayat tidak ditemukan.</p>'):'<p class="muted">Riwayat belum ditampilkan.</p>')+
+      (fxHistoryState.shown?'<div class="report-actions"><button type="button" id="fxPaymentHistoryPrint">Cetak</button> <button type="button" id="fxPaymentHistoryPdf">PDF</button> <button type="button" id="fxPaymentHistoryExcel">Excel</button></div><div class="tablewrap"><table id="fxPaymentHistoryTable"><thead><tr><th>Tanggal</th><th>Invoice</th><th>Metode</th><th>Nominal</th><th>Pajak</th><th>Referensi</th><th>Aksi</th></tr></thead><tbody>'+fxHistoryRows.map(p=>{const i=invoices.find(x=>x.id===p.invoice_id),payoutLocked=payoutPreview.some(x=>x.invoice_id===p.invoice_id&&x.payout_id),editable=editablePaymentIds.has(p.id);return '<tr><td>'+prodDateId(p.paid_on)+'</td><td>'+esc(i?.invoice_number||'-')+'</td><td>'+esc(p.method||'-')+'</td><td>Rp '+prodFmt(p.amount,0)+'</td><td>Rp '+prodFmt(p.tax_deduction||0,0)+'</td><td>'+esc(p.reference||'-')+'</td><td><div class="inline-actions">'+(editable?'<button type="button" data-edit-exp-payment="'+esc(p.id)+'">Edit</button>'+adminDeleteTxnButton('finance_expedition_payments',p.id):'<span class="muted">'+(payoutLocked?'Terkunci · hak sopir sudah dibayar':'Transaksi historis · terkunci')+'</span>')+'</div></td></tr>';}).join('')+'</tbody></table></div>'+(fxHistoryRows.length?'':'<p class="muted">Data riwayat tidak ditemukan.</p>'):'<p class="muted">Riwayat belum ditampilkan.</p>')+
     '</section>';
 
   layout(html);bindNumberInputs();if(err)msg(err.message);
@@ -2063,7 +2067,7 @@ async function financeExpeditionMaintenancePage(){
 }
 
 async function financeExpeditionProfitLossPage(){
-  const [tr,ir,iir,pr,sr,br,mr,cr,dpr]=await Promise.all([
+  const [tr,ir,iir,pr,sr,br,mr,cr,dpr,dsr]=await Promise.all([
     db.from('finance_expedition_trips').select('*').order('trip_date',{ascending:false}).order('created_at',{ascending:false}),
     db.from('finance_expedition_invoices').select('*').order('invoice_date',{ascending:false}).order('created_at',{ascending:false}),
     db.from('finance_expedition_invoice_items').select('invoice_id,trip_id'),
@@ -2072,10 +2076,11 @@ async function financeExpeditionProfitLossPage(){
     db.from('finance_expedition_bop').select('*').order('incurred_on',{ascending:false}).order('created_at',{ascending:false}),
     db.from('finance_expedition_maintenance').select('*').order('incurred_on',{ascending:false}).order('created_at',{ascending:false}),
     db.from('expedition_customers').select('id,code,name,active').order('name',{ascending:true}),
-    db.from('finance_expedition_driver_payouts').select('*').order('paid_on',{ascending:false})
+    db.from('finance_expedition_driver_payouts').select('*').order('paid_on',{ascending:false}),
+    db.rpc('finance_expedition_driver_invoice_shares_v1')
   ]);
-  const trips=tr.data||[],invoices=ir.data||[],links=iir.data||[],payments=pr.data||[],summaries=sr.data||[],bops=br.data||[],maintenance=mr.data||[],customers=cr.data||[],driverPayouts=dpr.data||[];
-  const err=[tr,ir,iir,pr,sr,br,mr,cr,dpr].find(x=>x.error)?.error;
+  const trips=tr.data||[],invoices=ir.data||[],links=iir.data||[],payments=pr.data||[],summaries=sr.data||[],bops=br.data||[],maintenance=mr.data||[],customers=cr.data||[],driverPayouts=dpr.data||[],driverShares=dsr.data||[];
+  const err=[tr,ir,iir,pr,sr,br,mr,cr,dpr,dsr].find(x=>x.error)?.error;
 
   window.__fxReportState=window.__fxReportState||{view:'RINGKASAN',from:'',to:'',customer:'',vehicle:'',route:'',status:''};
   const st=window.__fxReportState;
@@ -2131,6 +2136,7 @@ async function financeExpeditionProfitLossPage(){
     if(st.vehicle&&String(x.vehicle||'')!==st.vehicle)return false;
     return true;
   });
+  const reportDriverShares=driverShares.filter(x=>invoiceMatches(invoiceById(x.invoice_id)));
   const reportPayouts=driverPayouts.filter(p=>{
     if(!inDate(p.paid_on))return false;
     const inv=invoiceById(p.invoice_id);if(!inv)return false;
@@ -2154,9 +2160,10 @@ async function financeExpeditionProfitLossPage(){
   const bopTotal=reportBops.reduce((n,x)=>n+prodNum(x.amount),0);
   const maintenanceTotal=reportMaint.reduce((n,x)=>n+prodNum(x.amount),0);
   const driverPayoutTotal=reportPayouts.reduce((n,x)=>n+prodNum(x.payout_amount),0);
+  const driverPayoutDueTotal=reportDriverShares.reduce((n,x)=>n+prodNum(x.driver_payout),0);
   const receivableTotal=reportInvoices.reduce((n,i)=>n+prodNum(summaryById(i.id)?.receivable||0),0);
   const operationalProfit=revenueTotal-taxTotal-bopTotal;
-  const netProfit=operationalProfit-maintenanceTotal-driverPayoutTotal;
+  const netProfit=operationalProfit-maintenanceTotal-driverPayoutDueTotal;
 
   const showCustomer=['RINGKASAN','PENDAPATAN','PENERIMAAN','PIUTANG','BUKU_BESAR','LABA_RUGI'].includes(st.view);
   const showVehicle=['RINGKASAN','PENDAPATAN','PENERIMAAN','BOP','PERAWATAN','BUKU_BESAR','LABA_RUGI'].includes(st.view);
@@ -2170,7 +2177,7 @@ async function financeExpeditionProfitLossPage(){
         '<div class="rhpp-summary-card"><span>Pendapatan</span><strong>Rp '+prodFmt(revenueTotal,0)+'</strong></div>'+
         '<div class="rhpp-summary-card"><span>Penerimaan Kas</span><strong>Rp '+prodFmt(cashTotal,0)+'</strong></div>'+
         '<div class="rhpp-summary-card"><span>Pajak Dipotong</span><strong>Rp '+prodFmt(taxTotal,0)+'</strong></div>'+
-        '<div class="rhpp-summary-card"><span>Hak Sopir Dibayar</span><strong>Rp '+prodFmt(driverPayoutTotal,0)+'</strong></div>'+
+        '<div class="rhpp-summary-card"><span>Hak Sopir Terutang</span><strong>Rp '+prodFmt(driverPayoutDueTotal,0)+'</strong></div>'+
         '<div class="rhpp-summary-card"><span>Piutang</span><strong>Rp '+prodFmt(receivableTotal,0)+'</strong></div>'+
         '<div class="rhpp-summary-card"><span>Kas Jalan / BOP</span><strong>Rp '+prodFmt(bopTotal,0)+'</strong></div>'+
         '<div class="rhpp-summary-card"><span>Servis / Perawatan</span><strong>Rp '+prodFmt(maintenanceTotal,0)+'</strong></div>'+
@@ -2183,7 +2190,7 @@ async function financeExpeditionProfitLossPage(){
         '<tr><td>Kas Jalan / BOP Operasional</td><td>Rp '+prodFmt(bopTotal,0)+'</td></tr>'+
         '<tr><td><strong>Laba Operasional</strong></td><td><strong>Rp '+prodFmt(operationalProfit,0)+'</strong></td></tr>'+
         '<tr><td>Servis / Perawatan</td><td>Rp '+prodFmt(maintenanceTotal,0)+'</td></tr>'+
-        '<tr><td>Hak Sopir Nanang Dibayar</td><td>Rp '+prodFmt(driverPayoutTotal,0)+'</td></tr>'+
+        '<tr><td>Hak Nanang (Akrual)</td><td>Rp '+prodFmt(driverPayoutDueTotal,0)+'</td></tr>'+
         '<tr><td><strong>Laba Bersih Expedisi</strong></td><td><strong>Rp '+prodFmt(netProfit,0)+'</strong></td></tr>'+
         '</tbody></table></div>'+
         '<div class="rhpp-summary-cards" style="margin-top:14px">'+
@@ -2214,9 +2221,9 @@ async function financeExpeditionProfitLossPage(){
       '</tbody></table></div>'+
       (reportPayments.length?'<div class="rhpp-summary-cards" style="margin-top:14px"><div class="rhpp-summary-card"><span>Total Kas Diterima</span><strong>Rp '+prodFmt(cashTotal,0)+'</strong></div><div class="rhpp-summary-card"><span>Jumlah Penerimaan</span><strong>'+reportPayments.length+'</strong></div></div>':'<p class="muted">Tidak ada penerimaan kas pada filter ini.</p>');
   }else if(st.view==='HAK_SOPIR'){
-    body='<div class="tablewrap"><table><thead><tr><th>Tanggal Bayar</th><th>Invoice</th><th>Sopir</th><th>Jumlah SJ</th><th>Bagian Bruto</th><th>Pajak Proporsional</th><th>Bagian Kas Bersih</th><th>Bagian Perusahaan</th><th>Dibayar</th></tr></thead><tbody>'+
-      reportPayouts.map(x=>{const inv=invoiceById(x.invoice_id);return '<tr><td>'+prodDateId(x.paid_on)+'</td><td>'+esc(inv?.invoice_number||'-')+'</td><td>'+esc(x.driver_name)+'</td><td>'+prodFmt(x.trip_count,0)+'</td><td>Rp '+prodFmt(x.gross_share,0)+'</td><td>Rp '+prodFmt(x.tax_share,0)+'</td><td>Rp '+prodFmt(x.net_cash_share,0)+'</td><td>Rp '+prodFmt(x.company_fee,0)+'</td><td><strong>Rp '+prodFmt(x.payout_amount,0)+'</strong></td></tr>';}).join('')+
-      '</tbody></table></div>'+(reportPayouts.length?'':'<p class="muted">Belum ada pembayaran hak sopir pada periode ini.</p>');
+    body='<div class="tablewrap"><table><thead><tr><th>Tanggal INV</th><th>Invoice</th><th>Sopir</th><th>Jumlah SJ</th><th>Bagian Bruto</th><th>Pajak Proporsional</th><th>Bagian Kas Bersih</th><th>Bagian Perusahaan</th><th>Dibayar</th></tr></thead><tbody>'+
+      reportDriverShares.map(x=>'<tr><td>'+prodDateId(x.invoice_date)+'</td><td>'+esc(x.invoice_number)+'</td><td>'+esc(x.driver_name)+'</td><td>'+prodFmt(x.sj_count,0)+'</td><td>Rp '+prodFmt(x.gross_share,0)+'</td><td>Rp '+prodFmt(x.tax_share,0)+'</td><td>Rp '+prodFmt(x.net_cash_share,0)+'</td><td>Rp '+prodFmt(x.company_retained,0)+'</td><td>Rp '+prodFmt(x.driver_payout,0)+'</td><td>'+(x.driver_name.toLowerCase()==='nanang'?(x.payout_paid?'DIBAYAR '+prodDateId(x.payout_paid_on):'MENUNGGU PEMBAYARAN'):'PENDAPATAN PERUSAHAAN')+'</td></tr>').join('')+
+      '</tbody></table></div>'+(reportDriverShares.length?'':'<p class="muted">Belum ada invoice Bounty yang lunas sejak aturan ini berlaku.</p>');
   }else if(st.view==='PIUTANG'){
     const rows=reportInvoices.map(i=>({i,s:summaryById(i.id)}));
     body='<div class="tablewrap"><table><thead><tr><th>Invoice</th><th>Tanggal</th><th>Jatuh Tempo</th><th>Pelanggan</th><th>Tagihan</th><th>Dibayar</th><th>Sisa</th><th>Status</th></tr></thead><tbody>'+

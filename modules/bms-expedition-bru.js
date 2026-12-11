@@ -1,3 +1,41 @@
+async function financeExpeditionBruMasterPage(){
+  if(profile?.role!=='ADMIN')return layout('<section class="panel"><h3>Akses Ditolak</h3><p>Master tarif BRU hanya dapat dikelola Administrator.</p></section>');
+  const {data,error}=await db.from('expedisi_bru_areas').select('*').order('area_name');
+  const areas=data||[];
+  const editId=window.__bruAreaEdit||'';
+  const editArea=areas.find(x=>x.id===editId)||null;
+  const money=v=>'Rp '+prodFmt(v||0,0);
+  let html='<section class="panel"><h3>Master Tarif Wilayah BRU</h3><p class="muted">Tarif ditentukan berdasarkan wilayah, bukan kendaraan atau sopir. Perubahan tarif hanya berlaku untuk Surat Jalan baru; transaksi lama tetap memakai snapshot tarif saat dibuat.</p>'+
+    '<form id="bruAreaForm" class="form-vertical">'+
+      '<label>Nama Wilayah<input name="area_name" required value="'+esc(editArea?.area_name||'')+'"></label>'+
+      '<label>Kode Tarif<input name="tariff_code" value="'+esc(editArea?.tariff_code||'')+'"></label>'+
+      '<label>Tarif (Rp/kg)<input name="tariff_amount" data-number="1" inputmode="decimal" required value="'+(editArea?fmtNumber(editArea.tariff_amount||0):'')+'"></label>'+
+      '<div class="inline-actions"><button type="submit">'+(editArea?'Simpan Perubahan':'Tambah Wilayah')+'</button>'+(editArea?'<button type="button" id="bruAreaCancel">Batal</button>':'')+'</div>'+
+    '</form></section>'+
+    '<section class="panel"><h3>Daftar Master Tarif Wilayah BRU</h3><div class="tablewrap"><table id="bruAreaTable"><thead><tr><th>Wilayah</th><th>Kode Tarif</th><th>Tarif Rp/kg</th><th>Status</th><th>Aksi</th></tr></thead><tbody>'+
+    areas.map(a=>'<tr><td>'+esc(a.area_name)+'</td><td>'+esc(a.tariff_code||'-')+'</td><td>'+money(a.tariff_amount)+'</td><td>'+(a.active?'AKTIF':'NONAKTIF')+'</td><td><div class="inline-actions"><button type="button" data-bru-area-edit="'+esc(a.id)+'">Edit</button><button type="button" class="btn-danger" data-bru-area-delete="'+esc(a.id)+'">Hapus</button></div></td></tr>').join('')+
+    '</tbody></table></div>'+(areas.length?'':'<p class="muted">Belum ada master wilayah BRU.</p>')+'</section>';
+  layout(html);bindNumberInputs();if(error)msg(error.message);
+  const form=document.getElementById('bruAreaForm');
+  if(form)form.onsubmit=async ev=>{
+    ev.preventDefault();const fd=new FormData(form),amount=normalizeInputID(fd.get('tariff_amount')),name=String(fd.get('area_name')||'').trim();
+    if(!name||!amount||amount<=0)return msg('Nama wilayah dan tarif harus diisi.');
+    const payload={area_name:name,tariff_code:String(fd.get('tariff_code')||'').trim()||null,tariff_amount:amount,active:true,updated_at:new Date().toISOString()};
+    const result=editArea?await db.from('expedisi_bru_areas').update(payload).eq('id',editArea.id):await db.from('expedisi_bru_areas').insert(payload);
+    if(result.error)return msg(result.error.message);
+    window.__bruAreaEdit='';await financeExpeditionBruMasterPage();msg('Master tarif wilayah BRU tersimpan.',true);
+  };
+  document.getElementById('bruAreaCancel')?.addEventListener('click',async()=>{window.__bruAreaEdit='';await financeExpeditionBruMasterPage();});
+  document.querySelectorAll('[data-bru-area-edit]').forEach(b=>b.onclick=async()=>{window.__bruAreaEdit=b.dataset.bruAreaEdit;await financeExpeditionBruMasterPage();});
+  document.querySelectorAll('[data-bru-area-delete]').forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.bruAreaDelete;
+    if(!await appConfirm('Hapus wilayah tarif ini? Wilayah yang sudah dipakai transaksi tidak dapat dihapus.'))return;
+    const {error}=await db.from('expedisi_bru_areas').delete().eq('id',id);
+    if(error)return msg(error.message);
+    await financeExpeditionBruMasterPage();msg('Wilayah tarif dihapus.',true);
+  });
+}
+
 async function financeExpeditionBruPage(){
   const role=profile?.role||'';
   const canOps=['ADMIN','LOGISTIK'].includes(role);
@@ -47,15 +85,6 @@ async function financeExpeditionBruPage(){
     '<div class="rhpp-summary-card"><span>Total INV</span><strong>'+money(invoices.reduce((s,x)=>s+prodNum(x.total_amount),0))+'</strong></div>'+
     '<div class="rhpp-summary-card"><span>Sisa Piutang</span><strong>'+money(invoices.reduce((s,x)=>s+outstanding(x),0))+'</strong></div>'+
     '</div></section>';
-  if(canMaster){
-    html+='<section class="panel"><h3>Master Tarif Wilayah BRU</h3><p class="muted">Tarif disimpan per wilayah, bukan per truk atau sopir. Perubahan tarif hanya berlaku untuk SJ baru; tarif SJ lama tetap memakai snapshot saat transaksi.</p>'+
-      '<form id="bruAreaForm" class="form-vertical"><label>Nama Wilayah<input name="area_name" required value="'+esc(editArea?.area_name||'')+'"></label><label>Kode Tarif<input name="tariff_code" value="'+esc(editArea?.tariff_code||'')+'"></label><label>Tarif (Rp/kg)<input name="tariff_amount" data-number="1" inputmode="decimal" required value="'+(editArea?fmtNumber(editArea.tariff_amount||0):'')+'"></label><div class="inline-actions"><button type="submit">'+(editArea?'Simpan Perubahan':'Tambah Wilayah')+'</button>'+(editArea?'<button type="button" id="bruAreaCancel">Batal</button>':'')+'</div></form>'+
-      '<div class="tablewrap"><table id="bruAreaTable"><thead><tr><th>Wilayah</th><th>Kode Tarif</th><th>Tarif Rp/kg</th><th>Status</th><th>Aksi</th></tr></thead><tbody>'+
-      areas.map(a=>'<tr><td>'+esc(a.area_name)+'</td><td>'+esc(a.tariff_code||'-')+'</td><td>'+money(a.tariff_amount)+'</td><td>'+(a.active?'AKTIF':'NONAKTIF')+'</td><td><div class="inline-actions"><button type="button" data-bru-area-edit="'+esc(a.id)+'">Edit</button><button type="button" class="btn-danger" data-bru-area-delete="'+esc(a.id)+'">Hapus</button></div></td></tr>').join('')+
-      '</tbody></table></div></section>';
-  }else{
-    html+='<section class="panel"><h3>Tarif Wilayah BRU</h3><div class="tablewrap"><table><thead><tr><th>Wilayah</th><th>Kode Tarif</th><th>Tarif Rp/kg</th></tr></thead><tbody>'+areas.map(a=>'<tr><td>'+esc(a.area_name)+'</td><td>'+esc(a.tariff_code||'-')+'</td><td>'+money(a.tariff_amount)+'</td></tr>').join('')+'</tbody></table></div></section>';
-  }
   if(canOps){
     html+='<section class="panel"><h3>'+(editTrip?'Edit Surat Jalan BRU':'Input Surat Jalan BRU')+'</h3><form id="bruTripForm" class="form-vertical">'+
       '<label>Tanggal<input type="date" name="trip_date" value="'+esc(editTrip?.trip_date||today)+'" required></label>'+

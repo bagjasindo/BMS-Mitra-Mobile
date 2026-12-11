@@ -1,0 +1,146 @@
+async function financeExpeditionBruPage(){
+  const role=profile?.role||'';
+  const canOps=['ADMIN','LOGISTIK'].includes(role);
+  const canFinance=['ADMIN','KEUANGAN'].includes(role);
+  const canMaster=role==='ADMIN';
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const [ar,dr,vr,cr,tr,ir,pr,iir]=await Promise.all([
+    db.from('expedisi_bru_areas').select('*').order('area_name'),
+    db.from('expedition_drivers').select('id,code,name,active').eq('active',true).order('name'),
+    db.from('expedition_vehicles').select('id,plate_number,vehicle_type,active').eq('active',true).order('plate_number'),
+    db.from('expedisi_bru_cargos').select('*').eq('active',true).order('cargo_name'),
+    db.from('expedisi_bru_trips').select('*').order('trip_date',{ascending:false}).order('created_at',{ascending:false}),
+    db.from('expedisi_bru_invoices').select('*').order('invoice_date',{ascending:false}).order('created_at',{ascending:false}),
+    db.from('expedisi_bru_payments').select('*').order('paid_on',{ascending:false}).order('created_at',{ascending:false}),
+    db.from('expedisi_bru_invoice_items').select('*')
+  ]);
+  const areas=ar.data||[],drivers=dr.data||[],vehicles=vr.data||[],cargos=cr.data||[],trips=tr.data||[],invoices=ir.data||[],payments=pr.data||[],invoiceItems=iir.data||[];
+  const err=[ar,dr,vr,cr,tr,ir,pr,iir].find(x=>x.error)?.error;
+  const n=v=>{const x=normalizeInputID(v);return x==null?0:Number(x)||0;};
+  const money=v=>'Rp '+prodFmt(v||0,0);
+  const areaFor=id=>areas.find(x=>x.id===id);
+  const itemsFor=id=>invoiceItems.filter(x=>x.invoice_id===id);
+  const paidFor=id=>payments.filter(x=>x.invoice_id===id).reduce((s,x)=>s+prodNum(x.amount),0);
+  const invoiceForTrip=id=>invoiceItems.find(x=>x.trip_id===id)?.invoice_id||'';
+  const isBilled=t=>!!invoiceForTrip(t.id);
+  const totalFor=t=>prodNum(t.tariff_amount_snapshot);
+  const outstanding=i=>Math.max(0,prodNum(i.total_amount)-paidFor(i.id));
+  const editId=window.__bruTripEdit||'';
+  const editTrip=trips.find(x=>x.id===editId&&!isBilled(x))||null;
+  const editAreaId=window.__bruAreaEdit||'';
+  const editArea=areas.find(x=>x.id===editAreaId)||null;
+  const selectedIds=window.__bruSelectedTrips instanceof Set?window.__bruSelectedTrips:new Set();
+  window.__bruSelectedTrips=selectedIds;
+  const unbilled=trips.filter(t=>!isBilled(t)&&t.status!=='BATAL');
+  const formatDate=s=>s?prodDateId(s):'-';
+  const option=(items,value,label)=>'<option value="'+esc(value)+'">'+esc(label)+'</option>';
+  let html='<section class="panel"><h3>Ekspedisi BRU Majalengka</h3><p class="muted">Alur BRU mengikuti BMS Express: tarif per wilayah dalam Rp/kg, berat tagih minimum 8.000 kg, pilihan beberapa SJ untuk satu INV. Master kendaraan dan sopir memakai data BMS Mitra Mobile.</p><div class="rhpp-summary-cards">'+
+    '<div class="rhpp-summary-card"><span>Jumlah SJ</span><strong>'+trips.length+'</strong></div>'+
+    '<div class="rhpp-summary-card"><span>Belum INV</span><strong>'+unbilled.length+'</strong></div>'+
+    '<div class="rhpp-summary-card"><span>Total INV</span><strong>'+money(invoices.reduce((s,x)=>s+prodNum(x.total_amount),0))+'</strong></div>'+
+    '<div class="rhpp-summary-card"><span>Sisa Piutang</span><strong>'+money(invoices.reduce((s,x)=>s+outstanding(x),0))+'</strong></div>'+
+    '</div></section>';
+  if(canMaster){
+    html+='<section class="panel"><h3>Master Tarif Wilayah BRU</h3><p class="muted">Tarif disimpan per wilayah, bukan per truk atau sopir. Perubahan tarif hanya berlaku untuk SJ baru; tarif SJ lama tetap memakai snapshot saat transaksi.</p>'+
+      '<form id="bruAreaForm" class="form-vertical"><label>Nama Wilayah<input name="area_name" required value="'+esc(editArea?.area_name||'')+'"></label><label>Kode Tarif<input name="tariff_code" value="'+esc(editArea?.tariff_code||'')+'"></label><label>Tarif (Rp/kg)<input name="tariff_amount" data-number="1" inputmode="decimal" required value="'+(editArea?fmtNumber(editArea.tariff_amount||0):'')+'"></label><div class="inline-actions"><button type="submit">'+(editArea?'Simpan Perubahan':'Tambah Wilayah')+'</button>'+(editArea?'<button type="button" id="bruAreaCancel">Batal</button>':'')+'</div></form>'+
+      '<div class="tablewrap"><table id="bruAreaTable"><thead><tr><th>Wilayah</th><th>Kode Tarif</th><th>Tarif Rp/kg</th><th>Status</th><th>Aksi</th></tr></thead><tbody>'+
+      areas.map(a=>'<tr><td>'+esc(a.area_name)+'</td><td>'+esc(a.tariff_code||'-')+'</td><td>'+money(a.tariff_amount)+'</td><td>'+(a.active?'AKTIF':'NONAKTIF')+'</td><td><div class="inline-actions"><button type="button" data-bru-area-edit="'+esc(a.id)+'">Edit</button><button type="button" class="btn-danger" data-bru-area-delete="'+esc(a.id)+'">Hapus</button></div></td></tr>').join('')+
+      '</tbody></table></div></section>';
+  }else{
+    html+='<section class="panel"><h3>Tarif Wilayah BRU</h3><div class="tablewrap"><table><thead><tr><th>Wilayah</th><th>Kode Tarif</th><th>Tarif Rp/kg</th></tr></thead><tbody>'+areas.map(a=>'<tr><td>'+esc(a.area_name)+'</td><td>'+esc(a.tariff_code||'-')+'</td><td>'+money(a.tariff_amount)+'</td></tr>').join('')+'</tbody></table></div></section>';
+  }
+  if(canOps){
+    html+='<section class="panel"><h3>'+(editTrip?'Edit Surat Jalan BRU':'Input Surat Jalan BRU')+'</h3><form id="bruTripForm" class="form-vertical">'+
+      '<label>Tanggal<input type="date" name="trip_date" value="'+esc(editTrip?.trip_date||today)+'" required></label>'+
+      '<label>Nomor Surat Jalan<input name="sj_number" value="'+esc(editTrip?.sj_number||'')+'" required></label>'+
+      '<label>Sopir<select name="driver_name" required><option value="">Pilih Sopir</option>'+drivers.map(d=>'<option value="'+esc(d.name)+'" '+(editTrip?.driver_name===d.name?'selected':'')+'>'+esc(d.code+' · '+d.name)+'</option>').join('')+'</select></label>'+
+      '<label>No. Polisi<select name="vehicle_id" required><option value="">Pilih Kendaraan</option>'+vehicles.map(v=>'<option value="'+esc(v.id)+'" '+(editTrip?.vehicle_id===v.id?'selected':'')+'>'+esc(v.plate_number+(v.vehicle_type?' · '+v.vehicle_type:''))+'</option>').join('')+'</select></label>'+
+      '<label>Muatan<input name="cargo_name" list="bruCargoList" value="'+esc(editTrip?.cargo_name||'')+'" required></label><datalist id="bruCargoList">'+cargos.map(c=>'<option value="'+esc(c.cargo_name)+'"></option>').join('')+'</datalist>'+
+      '<label>Tonase (ton)<input name="quantity" type="text" inputmode="decimal" data-number="1" value="'+(editTrip?fmtNumber(editTrip.quantity):'')+'" required></label>'+
+      '<label>Area Terakhir<select name="last_area_id" id="bruAreaSelect" required><option value="">Pilih wilayah</option>'+areas.filter(a=>a.active).map(a=>'<option value="'+esc(a.id)+'" '+(editTrip?.last_area_id===a.id?'selected':'')+'>'+esc(a.area_name+' · '+money(a.tariff_amount)+'/kg')+'</option>').join('')+'</select></label>'+
+      '<label>Tarif Dasar (Rp/kg)<input id="bruBaseRate" readonly value="'+(editTrip?fmtNumber(editTrip.tariff_amount_snapshot&&editTrip.quantity?Math.round(prodNum(editTrip.tariff_amount_snapshot)/Math.max(1,prodNum(editTrip.quantity)*1000)):0):'')+'"></label>'+
+      '<label>Berat Aktual (kg)<input id="bruActualKg" readonly></label><label>Berat Tagih (kg)<input id="bruBillableKg" readonly></label><label>Tarif Efektif (Rp/kg)<input id="bruEffectiveRate" readonly></label>'+
+      '<label>Total Tagihan<input id="bruTotal" readonly></label><label>Catatan<textarea name="notes">'+esc(editTrip?.notes||'')+'</textarea></label>'+
+      '<div class="inline-actions"><button type="submit">'+(editTrip?'Simpan Perubahan':'Simpan Surat Jalan')+'</button>'+(editTrip?'<button type="button" id="bruTripCancel">Batal</button>':'')+'</div></form></section>';
+  }
+  html+='<section class="panel"><h3>Data Surat Jalan BRU</h3><div class="tablewrap"><table id="bruTripTable"><thead><tr><th>Tanggal</th><th>No. SJ</th><th>Sopir</th><th>No. Polisi</th><th>Muatan</th><th>Tonase</th><th>Wilayah</th><th>Tarif/kg</th><th>Berat Tagih</th><th>Total</th><th>Status</th><th>Aksi</th></tr></thead><tbody>'+
+    trips.map(t=>'<tr><td>'+formatDate(t.trip_date)+'</td><td>'+esc(t.sj_number)+'</td><td>'+esc(t.driver_name||'-')+'</td><td>'+esc(t.vehicle_number||vehicles.find(v=>v.id===t.vehicle_id)?.plate_number||'-')+'</td><td>'+esc(t.cargo_name||'-')+'</td><td>'+prodFmt(t.quantity||0,3)+' ton</td><td>'+esc(t.area_name_snapshot)+'</td><td>'+money(t.tariff_per_kg_snapshot||0)+'</td><td>'+prodFmt(t.billable_weight_kg_snapshot||0,0)+' kg</td><td><strong>'+money(totalFor(t))+'</strong></td><td>'+(isBilled(t)?'SUDAH INV':t.status==='BATAL'?'BATAL':'BELUM INV')+'</td><td>'+(canOps&&!isBilled(t)?'<div class="inline-actions"><button type="button" data-bru-trip-edit="'+esc(t.id)+'">Edit</button><button type="button" class="btn-danger" data-bru-trip-delete="'+esc(t.id)+'">Hapus</button></div>':'-')+'</td></tr>').join('')+
+    '</tbody></table></div>'+(trips.length?'':'<p class="muted">Belum ada Surat Jalan BRU.</p>')+'</section>';
+  if(canFinance){
+    html+='<section class="panel"><h3>Buat INV BRU</h3><p class="muted">Pilih beberapa SJ yang belum masuk INV. Nomor INV dibuat otomatis.</p><form id="bruInvoiceForm" class="form-vertical"><label>Tanggal INV<input type="date" name="invoice_date" value="'+today+'" required></label><label>Jatuh Tempo<input type="date" name="due_date"></label><label>Catatan<textarea name="notes"></textarea></label><fieldset><legend>Pilih Surat Jalan</legend><div class="fx-trip-list">'+unbilled.map(t=>'<label class="fx-trip-option"><input type="checkbox" name="trip_ids" value="'+esc(t.id)+'" '+(selectedIds.has(t.id)?'checked':'')+'><span class="fx-trip-checkmark"></span><span class="fx-trip-text"><strong>'+esc(formatDate(t.trip_date)+' · SJ '+t.sj_number)+'</strong><small>'+esc(t.area_name_snapshot+' · '+money(totalFor(t)))+'</small></span></label>').join('')+'</div></fieldset><button type="submit" '+(!unbilled.length?'disabled':'')+'>Terbitkan INV BRU</button></form></section>';
+    html+='<section class="panel"><h3>Penerimaan & Piutang INV BRU</h3><form id="bruPaymentForm" class="form-vertical"><label>Pilih INV<select name="invoice_id" required><option value="">Pilih INV belum lunas</option>'+invoices.filter(i=>outstanding(i)>0&&i.status!=='BATAL').map(i=>'<option value="'+esc(i.id)+'">'+esc(i.invoice_number+' · Sisa '+money(outstanding(i)))+'</option>').join('')+'</select></label><label>Tanggal Bayar<input type="date" name="paid_on" value="'+today+'" required></label><label>Nominal<input name="amount" type="text" inputmode="decimal" data-number="1" required></label><label>Metode<select name="method"><option value="TRANSFER">Transfer</option><option value="TUNAI">Tunai</option></select></label><label>Referensi<input name="reference"></label><label>Catatan<textarea name="notes"></textarea></label><button type="submit">Simpan Pembayaran BRU</button></form></section>';
+  }
+  html+='<section class="panel"><h3>Daftar INV BRU</h3><div class="tablewrap"><table id="bruInvoiceTable"><thead><tr><th>No. INV</th><th>Tanggal</th><th>Jumlah SJ</th><th>Total</th><th>Dibayar</th><th>Sisa</th><th>Status</th><th>Aksi</th></tr></thead><tbody>'+
+    invoices.map(i=>'<tr><td><strong>'+esc(i.invoice_number)+'</strong></td><td>'+formatDate(i.invoice_date)+'</td><td>'+itemsFor(i.id).length+'</td><td>'+money(i.total_amount)+'</td><td>'+money(paidFor(i.id))+'</td><td>'+money(outstanding(i))+'</td><td>'+esc(i.status)+'</td><td><button type="button" data-bru-invoice-print="'+esc(i.id)+'">Cetak</button></td></tr>').join('')+
+    '</tbody></table></div>'+(invoices.length?'':'<p class="muted">Belum ada INV BRU.</p>')+'</section>';
+  html+='<section class="panel"><h3>Riwayat Pembayaran BRU</h3><div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>INV</th><th>Nominal</th><th>Metode</th><th>Referensi</th></tr></thead><tbody>'+
+    payments.map(p=>'<tr><td>'+formatDate(p.paid_on)+'</td><td>'+esc(invoices.find(i=>i.id===p.invoice_id)?.invoice_number||'-')+'</td><td>'+money(p.amount)+'</td><td>'+esc(p.method||'-')+'</td><td>'+esc(p.reference||'-')+'</td></tr>').join('')+
+    '</tbody></table></div>'+(payments.length?'':'<p class="muted">Belum ada pembayaran.</p>')+'</section>';
+  layout(html);bindNumberInputs();if(err)msg(err.message);
+  const tripForm=document.getElementById('bruTripForm'),areaSelect=document.getElementById('bruAreaSelect');
+  const calc=()=>{
+    if(!tripForm)return;
+    const fd=new FormData(tripForm),area=areaFor(String(fd.get('last_area_id')||'')),tons=n(fd.get('quantity')),kg=Math.round(tons*1000),base=prodNum(area?.tariff_amount||0);
+    const billable=kg>0&&kg<8000?8000:kg,rate=kg>0&&kg<8000?Math.floor(base*8000/kg):base,total=kg*rate;
+    document.getElementById('bruBaseRate').value=base?fmtNumber(base):'';
+    document.getElementById('bruActualKg').value=kg?prodFmt(kg,0):'';
+    document.getElementById('bruBillableKg').value=billable?prodFmt(billable,0):'';
+    document.getElementById('bruEffectiveRate').value=rate?fmtNumber(rate):'';
+    document.getElementById('bruTotal').value=total?money(total):'';
+  };
+  if(tripForm){tripForm.querySelectorAll('input,select').forEach(x=>x.addEventListener('input',calc));if(areaSelect)areaSelect.addEventListener('change',calc);calc();}
+  if(tripForm)tripForm.onsubmit=async ev=>{
+    ev.preventDefault();const fd=new FormData(tripForm),tons=n(fd.get('quantity')),kg=Math.round(tons*1000),area=areaFor(String(fd.get('last_area_id')||'')),vehicle=vehicles.find(v=>v.id===String(fd.get('vehicle_id')||'')),base=prodNum(area?.tariff_amount||0);
+    if(!area||!vehicle||!String(fd.get('driver_name')||'').trim()||tons<=0||base<=0)return msg('Lengkapi tanggal, SJ, sopir, kendaraan, tonase, dan wilayah dengan tarif aktif.');
+    const billable=kg>0&&kg<8000?8000:kg,rate=kg>0&&kg<8000?Math.floor(base*8000/kg):base,total=kg*rate;
+    const payload={trip_date:String(fd.get('trip_date')),sj_number:String(fd.get('sj_number')).trim(),driver_name:String(fd.get('driver_name')).trim(),vehicle_id:vehicle.id,vehicle_number:vehicle.plate_number,cargo_name:String(fd.get('cargo_name')||'').trim(),quantity:tons,last_area_id:area.id,area_name_snapshot:area.area_name,tariff_code_snapshot:area.tariff_code||null,tariff_amount_snapshot:total,tariff_per_kg_snapshot:rate,billable_weight_kg_snapshot:billable,destination_names_snapshot:area.area_name,notes:String(fd.get('notes')||'').trim()||null};
+    const result=editTrip?await db.from('expedisi_bru_trips').update(payload).eq('id',editTrip.id):await db.from('expedisi_bru_trips').insert(payload);
+    if(result.error)return msg(result.error.message);
+    window.__bruTripEdit='';await financeExpeditionBruPage();msg(editTrip?'Surat Jalan BRU diperbarui.':'Surat Jalan BRU tersimpan.',true);
+  };
+  document.getElementById('bruTripCancel')?.addEventListener('click',async()=>{window.__bruTripEdit='';await financeExpeditionBruPage();});
+  document.querySelectorAll('[data-bru-trip-edit]').forEach(b=>b.onclick=async()=>{window.__bruTripEdit=b.dataset.bruTripEdit;await financeExpeditionBruPage();});
+  document.querySelectorAll('[data-bru-trip-delete]').forEach(b=>b.onclick=async()=>{const id=b.dataset.bruTripDelete;if(!await appConfirm('Hapus Surat Jalan BRU ini?'))return;const {error}=await db.from('expedisi_bru_trips').delete().eq('id',id);if(error)return msg(error.message);await financeExpeditionBruPage();msg('Surat Jalan BRU dihapus.',true);});
+  const areaForm=document.getElementById('bruAreaForm');
+  if(areaForm)areaForm.onsubmit=async ev=>{
+    ev.preventDefault();const fd=new FormData(areaForm),amount=n(fd.get('tariff_amount')),name=String(fd.get('area_name')||'').trim();
+    if(!name||amount<=0)return msg('Nama wilayah dan tarif harus diisi.');
+    const payload={area_name:name,tariff_code:String(fd.get('tariff_code')||'').trim()||null,tariff_amount:amount,active:true,updated_at:new Date().toISOString()};
+    const result=editArea?await db.from('expedisi_bru_areas').update(payload).eq('id',editArea.id):await db.from('expedisi_bru_areas').insert(payload);
+    if(result.error)return msg(result.error.message);window.__bruAreaEdit='';await financeExpeditionBruPage();msg('Master tarif wilayah BRU tersimpan.',true);
+  };
+  document.getElementById('bruAreaCancel')?.addEventListener('click',async()=>{window.__bruAreaEdit='';await financeExpeditionBruPage();});
+  document.querySelectorAll('[data-bru-area-edit]').forEach(b=>b.onclick=async()=>{window.__bruAreaEdit=b.dataset.bruAreaEdit;await financeExpeditionBruPage();});
+  document.querySelectorAll('[data-bru-area-delete]').forEach(b=>b.onclick=async()=>{const id=b.dataset.bruAreaDelete;if(!await appConfirm('Hapus wilayah tarif ini? Wilayah yang sudah dipakai transaksi tidak dapat dihapus.'))return;const {error}=await db.from('expedisi_bru_areas').delete().eq('id',id);if(error)return msg(error.message);await financeExpeditionBruPage();msg('Wilayah tarif dihapus.',true);});
+  const invoiceForm=document.getElementById('bruInvoiceForm');
+  if(invoiceForm)invoiceForm.onsubmit=async ev=>{
+    ev.preventDefault();const fd=new FormData(invoiceForm),ids=fd.getAll('trip_ids').map(String).filter(Boolean),chosen=unbilled.filter(t=>ids.includes(t.id));
+    if(!chosen.length)return msg('Pilih minimal satu Surat Jalan.');
+    const total=chosen.reduce((s,t)=>s+totalFor(t),0);
+    const {data:inv,error}=await db.from('expedisi_bru_invoices').insert({invoice_date:String(fd.get('invoice_date')),due_date:String(fd.get('due_date')||'')||null,total_amount:total,status:'TERBIT',notes:String(fd.get('notes')||'').trim()||null}).select('*').single();
+    if(error)return msg(error.message);
+    const rows=chosen.map(t=>({invoice_id:inv.id,trip_id:t.id,area_name_snapshot:t.area_name_snapshot,tariff_code_snapshot:t.tariff_code_snapshot||null,tariff_amount_snapshot:t.tariff_amount_snapshot,amount:totalFor(t),tariff_per_kg_snapshot:t.tariff_per_kg_snapshot,billable_weight_kg_snapshot:t.billable_weight_kg_snapshot}));
+    const inserted=await db.from('expedisi_bru_invoice_items').insert(rows);
+    if(inserted.error){await db.from('expedisi_bru_invoices').delete().eq('id',inv.id);return msg('Detail INV gagal disimpan: '+inserted.error.message);}
+    const updated=await db.from('expedisi_bru_trips').update({status:'SUDAH_INV'}).in('id',ids);
+    if(updated.error){await db.from('expedisi_bru_invoice_items').delete().eq('invoice_id',inv.id);await db.from('expedisi_bru_invoices').delete().eq('id',inv.id);return msg('Status SJ gagal diperbarui: '+updated.error.message);}
+    window.__bruSelectedTrips=new Set();await financeExpeditionBruPage();msg('INV BRU '+inv.invoice_number+' berhasil diterbitkan.',true);
+  };
+  const paymentForm=document.getElementById('bruPaymentForm');
+  if(paymentForm)paymentForm.onsubmit=async ev=>{
+    ev.preventDefault();const fd=new FormData(paymentForm),invoiceId=String(fd.get('invoice_id')||''),amount=n(fd.get('amount')),inv=invoices.find(x=>x.id===invoiceId);
+    if(!inv||amount<=0||amount>outstanding(inv))return msg('Nominal pembayaran tidak valid atau melebihi sisa piutang.');
+    const {error}=await db.from('expedisi_bru_payments').insert({invoice_id:invoiceId,paid_on:String(fd.get('paid_on')),amount,method:String(fd.get('method')||'TRANSFER'),reference:String(fd.get('reference')||'').trim()||null,notes:String(fd.get('notes')||'').trim()||null});
+    if(error)return msg(error.message);
+    const paid=paidFor(invoiceId)+amount,status=paid>=prodNum(inv.total_amount)?'LUNAS':'TERBIT';
+    const up=await db.from('expedisi_bru_invoices').update({status}).eq('id',invoiceId);
+    if(up.error)return msg('Pembayaran tersimpan tetapi status INV belum diperbarui: '+up.error.message);
+    await financeExpeditionBruPage();msg('Pembayaran BRU tersimpan.',true);
+  };
+  document.querySelectorAll('[data-bru-invoice-print]').forEach(b=>b.onclick=async()=>{
+    const inv=invoices.find(x=>x.id===b.dataset.bruInvoicePrint);if(!inv)return;
+    const rows=itemsFor(inv.id).map(x=>{const t=trips.find(v=>v.id===x.trip_id);return '<tr><td>'+esc(t?.sj_number||'-')+'</td><td>'+formatDate(t?.trip_date)+'</td><td>'+esc(t?.vehicle_number||'-')+'</td><td>'+esc(t?.driver_name||'-')+'</td><td>'+esc(x.area_name_snapshot)+'</td><td>'+prodFmt(x.billable_weight_kg_snapshot||0,0)+'</td><td>'+money(x.tariff_per_kg_snapshot||0)+'</td><td>'+money(x.amount)+'</td></tr>';}).join('');
+    const html='<section class="panel"><h3>INVOICE EKSPEDISI BRU MAJALENGKA</h3><p>No. INV: '+esc(inv.invoice_number)+'<br>Tanggal: '+formatDate(inv.invoice_date)+'<br>Jatuh Tempo: '+formatDate(inv.due_date)+'</p><h4>Kepada: BRU Majalengka</h4><div class="tablewrap"><table><thead><tr><th>No. SJ</th><th>Tanggal</th><th>No. Polisi</th><th>Sopir</th><th>Wilayah</th><th>Berat Tagih kg</th><th>Tarif/kg</th><th>Jumlah</th></tr></thead><tbody>'+rows+'</tbody></table></div><h3>Total: '+money(inv.total_amount)+'</h3><p>Status: '+esc(inv.status)+'</p></section>';
+    const holder=document.createElement('div');holder.innerHTML=html;root.appendChild(holder);await printFinanceDocument(holder.firstElementChild,'Invoice Expedisi BRU');holder.remove();
+  });
+}

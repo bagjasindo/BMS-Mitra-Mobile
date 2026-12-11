@@ -1396,7 +1396,7 @@ async function financeExpeditionPaymentPage(){
         '<label>Tanggal Sampai<input type="date" name="to" value="'+esc(fxHistoryState.to||'')+'"></label>'+
         '<div class="inline-actions"><button type="submit">Tampilkan</button><button type="button" id="fxPaymentHistoryReset">Reset</button></div>'+
       '</form>'+
-      (fxHistoryState.shown?'<div class="report-actions"><button type="button" id="fxPaymentHistoryPrint">Cetak</button> <button type="button" id="fxPaymentHistoryPdf">PDF</button> <button type="button" id="fxPaymentHistoryExcel">Excel</button></div><div class="tablewrap"><table id="fxPaymentHistoryTable"><thead><tr><th>Tanggal</th><th>Invoice</th><th>Metode</th><th>Nominal</th><th>Pajak</th><th>Referensi</th><th>Aksi</th></tr></thead><tbody>'+fxHistoryRows.map(p=>{const i=invoices.find(x=>x.id===p.invoice_id);return '<tr><td>'+prodDateId(p.paid_on)+'</td><td>'+esc(i?.invoice_number||'-')+'</td><td>'+esc(p.method||'-')+'</td><td>Rp '+prodFmt(p.amount,0)+'</td><td>Rp '+prodFmt(p.tax_deduction||0,0)+'</td><td>'+esc(p.reference||'-')+'</td><td><div class="inline-actions"><button type="button" data-edit-exp-payment="'+esc(p.id)+'">Edit</button>'+adminDeleteTxnButton('finance_expedition_payments',p.id)+'</div></td></tr>';}).join('')+'</tbody></table></div>'+(fxHistoryRows.length?'':'<p class="muted">Data riwayat tidak ditemukan.</p>'):'<p class="muted">Riwayat belum ditampilkan.</p>')+
+      (fxHistoryState.shown?'<div class="report-actions"><button type="button" id="fxPaymentHistoryPrint">Cetak</button> <button type="button" id="fxPaymentHistoryPdf">PDF</button> <button type="button" id="fxPaymentHistoryExcel">Excel</button></div><div class="tablewrap"><table id="fxPaymentHistoryTable"><thead><tr><th>Tanggal</th><th>Invoice</th><th>Metode</th><th>Nominal</th><th>Pajak</th><th>Referensi</th><th>Aksi</th></tr></thead><tbody>'+fxHistoryRows.map(p=>{const i=invoices.find(x=>x.id===p.invoice_id),locked=payoutPreview.some(x=>x.invoice_id===p.invoice_id&&x.payout_id);return '<tr><td>'+prodDateId(p.paid_on)+'</td><td>'+esc(i?.invoice_number||'-')+'</td><td>'+esc(p.method||'-')+'</td><td>Rp '+prodFmt(p.amount,0)+'</td><td>Rp '+prodFmt(p.tax_deduction||0,0)+'</td><td>'+esc(p.reference||'-')+'</td><td><div class="inline-actions">'+(locked?'<span class="muted">Terkunci · hak sopir sudah dibayar</span>':'<button type="button" data-edit-exp-payment="'+esc(p.id)+'">Edit</button>'+adminDeleteTxnButton('finance_expedition_payments',p.id))+'</div></td></tr>';}).join('')+'</tbody></table></div>'+(fxHistoryRows.length?'':'<p class="muted">Data riwayat tidak ditemukan.</p>'):'<p class="muted">Riwayat belum ditampilkan.</p>')+
     '</section>';
 
   layout(html);bindNumberInputs();if(err)msg(err.message);
@@ -1441,14 +1441,15 @@ async function financeExpeditionPaymentPage(){
     ev.preventDefault();const fd=new FormData(pf),id=String(fd.get('invoice_id')||''),amount=normalizeInputID(fd.get('amount'));
     const x=summaries.find(v=>v.invoice_id===id);
     if(!x)return msg('Pilih invoice.');
-    const maxAmount=prodNum(x.receivable)+prodNum(editPayment?.amount);
+    const maxAmount=prodNum(x.invoice_total);
     if(amount===null||amount<=0||amount>maxAmount)return msg('Nominal pembayaran tidak valid atau melebihi piutang Rp '+prodFmt(maxAmount,0)+'.');
     let result;
     if(editPayment){
-      result=await db.from('finance_expedition_payments').update({
-        invoice_id:id,paid_on:String(fd.get('paid_on')||''),amount,
-        method:String(fd.get('method')||'TRANSFER'),reference:String(fd.get('reference')||'')||null,notes:String(fd.get('notes')||'')||null
-      }).eq('id',editPayment.id);
+      result=await db.rpc('finance_correct_expedition_payment_atomic',{
+        p_payment_id:editPayment.id,p_paid_on:String(fd.get('paid_on')||''),p_amount:amount,
+        p_method:String(fd.get('method')||'TRANSFER'),p_reference:String(fd.get('reference')||'')||null,
+        p_notes:String(fd.get('notes')||'')||null
+      });
     }else{
       result=await db.rpc('finance_save_expedition_payment_atomic',{
         p_invoice_id:id,p_paid_on:String(fd.get('paid_on')||''),p_amount:amount,

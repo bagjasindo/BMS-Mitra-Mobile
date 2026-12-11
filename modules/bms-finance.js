@@ -2160,9 +2160,10 @@ async function financeExpeditionProfitLossPage(){
   const bopTotal=reportBops.reduce((n,x)=>n+prodNum(x.amount),0);
   const maintenanceTotal=reportMaint.reduce((n,x)=>n+prodNum(x.amount),0);
   const driverPayoutTotal=reportPayouts.reduce((n,x)=>n+prodNum(x.payout_amount),0);
+  const driverPayoutDueTotal=reportDriverShares.reduce((n,x)=>n+prodNum(x.driver_payout),0);
   const receivableTotal=reportInvoices.reduce((n,i)=>n+prodNum(summaryById(i.id)?.receivable||0),0);
   const operationalProfit=revenueTotal-taxTotal-bopTotal;
-  const netProfit=operationalProfit-maintenanceTotal-driverPayoutTotal;
+  const netProfit=operationalProfit-maintenanceTotal-driverPayoutDueTotal;
 
   const showCustomer=['RINGKASAN','PENDAPATAN','PENERIMAAN','PIUTANG','BUKU_BESAR','LABA_RUGI'].includes(st.view);
   const showVehicle=['RINGKASAN','PENDAPATAN','PENERIMAAN','BOP','PERAWATAN','BUKU_BESAR','LABA_RUGI'].includes(st.view);
@@ -2176,7 +2177,7 @@ async function financeExpeditionProfitLossPage(){
         '<div class="rhpp-summary-card"><span>Pendapatan</span><strong>Rp '+prodFmt(revenueTotal,0)+'</strong></div>'+
         '<div class="rhpp-summary-card"><span>Penerimaan Kas</span><strong>Rp '+prodFmt(cashTotal,0)+'</strong></div>'+
         '<div class="rhpp-summary-card"><span>Pajak Dipotong</span><strong>Rp '+prodFmt(taxTotal,0)+'</strong></div>'+
-        '<div class="rhpp-summary-card"><span>Hak Sopir Dibayar</span><strong>Rp '+prodFmt(driverPayoutTotal,0)+'</strong></div>'+
+        '<div class="rhpp-summary-card"><span>Hak Sopir Terutang</span><strong>Rp '+prodFmt(driverPayoutDueTotal,0)+'</strong></div>'+
         '<div class="rhpp-summary-card"><span>Piutang</span><strong>Rp '+prodFmt(receivableTotal,0)+'</strong></div>'+
         '<div class="rhpp-summary-card"><span>Kas Jalan / BOP</span><strong>Rp '+prodFmt(bopTotal,0)+'</strong></div>'+
         '<div class="rhpp-summary-card"><span>Servis / Perawatan</span><strong>Rp '+prodFmt(maintenanceTotal,0)+'</strong></div>'+
@@ -2189,7 +2190,7 @@ async function financeExpeditionProfitLossPage(){
         '<tr><td>Kas Jalan / BOP Operasional</td><td>Rp '+prodFmt(bopTotal,0)+'</td></tr>'+
         '<tr><td><strong>Laba Operasional</strong></td><td><strong>Rp '+prodFmt(operationalProfit,0)+'</strong></td></tr>'+
         '<tr><td>Servis / Perawatan</td><td>Rp '+prodFmt(maintenanceTotal,0)+'</td></tr>'+
-        '<tr><td>Hak Sopir Nanang Dibayar</td><td>Rp '+prodFmt(driverPayoutTotal,0)+'</td></tr>'+
+        '<tr><td>Hak Nanang (Akrual)</td><td>Rp '+prodFmt(driverPayoutDueTotal,0)+'</td></tr>'+
         '<tr><td><strong>Laba Bersih Expedisi</strong></td><td><strong>Rp '+prodFmt(netProfit,0)+'</strong></td></tr>'+
         '</tbody></table></div>'+
         '<div class="rhpp-summary-cards" style="margin-top:14px">'+

@@ -1327,7 +1327,8 @@ async function financeExpeditionPaymentPage(){
   ]);
   const invoices=ir.data||[],summaries=sr.data||[],payments=pr.data||[],bruInvoices=bruIr.data||[],bruPayments=bruPr.data||[];
   const bruPaidFor=id=>bruPayments.filter(x=>x.invoice_id===id).reduce((n,x)=>n+prodNum(x.amount),0);
-  const bruOutstanding=i=>Math.max(0,prodNum(i.total_amount)-bruPaidFor(i.id));
+  const bruTaxFor=id=>bruPayments.filter(x=>x.invoice_id===id).reduce((n,x)=>n+prodNum(x.tax_deduction),0);
+  const bruOutstanding=i=>Math.max(0,prodNum(i.total_amount)-bruPaidFor(i.id)-bruTaxFor(i.id));
   const err=[ir,sr,pr,bruIr,bruPr].find(x=>x.error)?.error;
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const invoiceLabel=id=>{
@@ -1350,6 +1351,7 @@ async function financeExpeditionPaymentPage(){
     '<div class="rhpp-summary-cards">'+
       '<div class="rhpp-summary-card"><span>Total Invoice</span><strong>Rp '+prodFmt(totalInvoice,0)+'</strong></div>'+
       '<div class="rhpp-summary-card"><span>Sudah Dibayar</span><strong>Rp '+prodFmt(totalPaid,0)+'</strong></div>'+
+      '<div class="rhpp-summary-card"><span>Potongan Pajak BRU</span><strong>Rp '+prodFmt(bruPayments.reduce((n,x)=>n+prodNum(x.tax_deduction),0),0)+'</strong></div>'+
       '<div class="rhpp-summary-card"><span>Sisa Piutang</span><strong>Rp '+prodFmt(totalReceivable,0)+'</strong></div>'+
     '</div></section>'+
     '<section class="panel"><h3>'+(editPayment?'Edit Penerimaan Expedisi':'Catat Pembayaran')+'</h3><form id="fxPaymentForm" class="form-vertical">'+
@@ -1363,12 +1365,12 @@ async function financeExpeditionPaymentPage(){
       '<label>Catatan<textarea name="notes">'+esc(editPayment?.notes||'')+'</textarea></label>'+
       '<div class="report-actions"><button type="submit">'+(editPayment?'Simpan Perubahan':'Simpan Pembayaran')+'</button>'+(editPayment?'<button type="button" id="fxPaymentCancelEdit">Batal Edit</button>'+adminDeleteTxnButton('finance_expedition_payments',editPayment.id):'')+'</div>'+
     '</form></section>'+
-    '<section class="panel"><h3>Piutang Invoice Expedisi</h3><div class="tablewrap"><table><thead><tr><th>No Invoice</th><th>Pelanggan</th><th>Total</th><th>Dibayar</th><th>Sisa</th><th>Status</th></tr></thead><tbody>'+
+    '<section class="panel"><h3>Piutang Invoice Expedisi</h3><div class="tablewrap"><table><thead><tr><th>No Invoice</th><th>Pelanggan</th><th>Total</th><th>Dibayar</th><th>Potongan Pajak</th><th>Sisa</th><th>Status</th></tr></thead><tbody>'+
       summaries.map(x=>'<tr><td>'+esc(x.invoice_number)+'</td><td>'+esc(x.customer_name)+'</td><td>Rp '+prodFmt(x.invoice_total,0)+'</td><td>Rp '+prodFmt(x.paid_total,0)+'</td><td><strong>Rp '+prodFmt(x.receivable,0)+'</strong></td><td>'+esc(x.status)+'</td></tr>').join('')+
     '</tbody></table></div></section>'+
     '<section class="panel"><h3>Invoice BRU Majalengka — Keuangan</h3><p class="muted">Invoice BRU menggunakan tarif wilayah dan format BRU sendiri. Pembayaran dicatat di sini, terpisah dari invoice Bounty.</p><div class="tablewrap"><table><thead><tr><th>No. INV BRU</th><th>Tanggal</th><th>Total</th><th>Dibayar</th><th>Sisa</th><th>Status</th></tr></thead><tbody>'+bruInvoices.map(i=>'<tr><td>'+esc(i.invoice_number)+'</td><td>'+prodDateId(i.invoice_date)+'</td><td>Rp '+prodFmt(i.total_amount,0)+'</td><td>Rp '+prodFmt(bruPaidFor(i.id),0)+'</td><td><strong>Rp '+prodFmt(bruOutstanding(i),0)+'</strong></td><td>'+esc(i.status)+'</td></tr>').join('')+'</tbody></table></div>'+(bruInvoices.length?'':'<p class="muted">Belum ada INV BRU.</p>')+
-    '<form id="bruFinancePaymentForm" class="form-vertical"><h4>Catat Pembayaran INV BRU</h4><label>Invoice BRU<select name="invoice_id" required><option value="">Pilih INV belum lunas</option>'+bruInvoices.filter(i=>bruOutstanding(i)>0&&i.status!=="BATAL").map(i=>'<option value="'+esc(i.id)+'">'+esc(i.invoice_number+' · Sisa Rp '+prodFmt(bruOutstanding(i),0))+'</option>').join('')+'</select></label><label>Tanggal Bayar<input type="date" name="paid_on" value="'+today+'" required></label><label>Nominal<input type="text" name="amount" inputmode="decimal" data-number="1" required></label><label>Metode<select name="method"><option value="TRANSFER">Transfer</option><option value="TUNAI">Tunai</option></select></label><label>Referensi<input name="reference"></label><label>Catatan<textarea name="notes"></textarea></label><button type="submit" '+(!bruInvoices.some(i=>bruOutstanding(i)>0)?'disabled':'')+'>Simpan Pembayaran BRU</button></form>'+
-    '<div class="tablewrap"><table><thead><tr><th>Tanggal Bayar BRU</th><th>No. INV</th><th>Nominal</th><th>Metode</th><th>Referensi</th></tr></thead><tbody>'+bruPayments.map(p=>'<tr><td>'+prodDateId(p.paid_on)+'</td><td>'+esc(bruInvoices.find(i=>i.id===p.invoice_id)?.invoice_number||'-')+'</td><td>Rp '+prodFmt(p.amount,0)+'</td><td>'+esc(p.method||'-')+'</td><td>'+esc(p.reference||'-')+'</td></tr>').join('')+'</tbody></table></div></section>'+
+    '<form id="bruFinancePaymentForm" class="form-vertical"><h4>Catat Pembayaran INV BRU</h4><label>Invoice BRU<select name="invoice_id" required><option value="">Pilih INV belum lunas</option>'+bruInvoices.filter(i=>bruOutstanding(i)>0&&i.status!=="BATAL").map(i=>'<option value="'+esc(i.id)+'">'+esc(i.invoice_number+' · Sisa Rp '+prodFmt(bruOutstanding(i),0))+'</option>').join('')+'</select></label><label>Tanggal Bayar<input type="date" name="paid_on" value="'+today+'" required></label><label>Nominal Diterima<input type="text" name="amount" inputmode="decimal" data-number="1" required></label><label>Potongan Pajak<input type="text" name="tax_deduction" inputmode="decimal" data-number="1" value="0"></label><label>Metode<select name="method"><option value="TRANSFER">Transfer</option><option value="TUNAI">Tunai</option></select></label><label>Referensi<input name="reference"></label><label>Catatan<textarea name="notes"></textarea></label><button type="submit" '+(!bruInvoices.some(i=>bruOutstanding(i)>0)?'disabled':'')+'>Simpan Pembayaran BRU</button></form>'+
+    '<div class="tablewrap"><table><thead><tr><th>Tanggal Bayar BRU</th><th>No. INV</th><th>Nominal Diterima</th><th>Potongan Pajak</th><th>Metode</th><th>Referensi</th></tr></thead><tbody>'+bruPayments.map(p=>'<tr><td>'+prodDateId(p.paid_on)+'</td><td>'+esc(bruInvoices.find(i=>i.id===p.invoice_id)?.invoice_number||'-')+'</td><td>Rp '+prodFmt(p.amount,0)+'</td><td>'+esc(p.method||'-')+'</td><td>'+esc(p.reference||'-')+'</td></tr>').join('')+'</tbody></table></div></section>'+
     '<section class="panel"><h3>Riwayat Penerimaan Expedisi</h3>'+
       '<form id="fxPaymentHistoryFilter" class="form-vertical compact-form" data-no-submit-guard="1">'+
         '<label>Tanggal Dari<input type="date" name="from" value="'+esc(fxHistoryState.from||'')+'"></label>'+
@@ -1391,12 +1393,12 @@ async function financeExpeditionPaymentPage(){
   bindAdminTransactionDeletes(()=>{window.__fxPaymentEdit='';return financeExpeditionPaymentPage();});
   const bruPayForm=document.getElementById('bruFinancePaymentForm');
   if(bruPayForm)bruPayForm.onsubmit=async ev=>{
-    ev.preventDefault();const fd=new FormData(bruPayForm),invoiceId=String(fd.get('invoice_id')||''),amount=normalizeInputID(fd.get('amount'));
+    ev.preventDefault();const fd=new FormData(bruPayForm),invoiceId=String(fd.get('invoice_id')||''),amount=normalizeInputID(fd.get('amount')),tax=normalizeInputID(fd.get('tax_deduction'))||0;
     const inv=bruInvoices.find(x=>x.id===invoiceId),max=inv?bruOutstanding(inv):0;
-    if(!inv||amount===null||amount<=0||amount>max)return msg('Nominal pembayaran BRU tidak valid atau melebihi sisa piutang Rp '+prodFmt(max,0)+'.');
-    const {error}=await db.from('expedisi_bru_payments').insert({invoice_id:invoiceId,paid_on:String(fd.get('paid_on')||''),amount,method:String(fd.get('method')||'TRANSFER'),reference:String(fd.get('reference')||'').trim()||null,notes:String(fd.get('notes')||'').trim()||null});
+    if(!inv||amount===null||amount<=0||tax<0||amount+tax>max)return msg('Nominal diterima dan potongan pajak BRU melebihi sisa piutang Rp '+prodFmt(max,0)+'.');
+    const {error}=await db.from('expedisi_bru_payments').insert({invoice_id:invoiceId,paid_on:String(fd.get('paid_on')||''),amount,tax_deduction:tax,method:String(fd.get('method')||'TRANSFER'),reference:String(fd.get('reference')||'').trim()||null,notes:String(fd.get('notes')||'').trim()||null});
     if(error)return msg(error.message);
-    const status=bruPaidFor(invoiceId)+amount>=prodNum(inv.total_amount)?'LUNAS':'TERBIT';
+    const status=bruPaidFor(invoiceId)+amount+bruTaxFor(invoiceId)+tax>=prodNum(inv.total_amount)?'LUNAS':'TERBIT';
     const updated=await db.from('expedisi_bru_invoices').update({status}).eq('id',invoiceId);
     if(updated.error)return msg('Pembayaran tersimpan, tetapi status INV BRU belum diperbarui: '+updated.error.message);
     await financeExpeditionPaymentPage();msg('Pembayaran INV BRU tersimpan dan piutang diperbarui.',true);

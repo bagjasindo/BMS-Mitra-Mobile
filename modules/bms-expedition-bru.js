@@ -60,17 +60,23 @@ async function financeExpeditionBruPage(){
   const areaFor=id=>areas.find(x=>x.id===id);
   const itemsFor=id=>invoiceItems.filter(x=>x.invoice_id===id);
   const paidFor=id=>payments.filter(x=>x.invoice_id===id).reduce((s,x)=>s+prodNum(x.amount),0);
+  const taxFor=id=>payments.filter(x=>x.invoice_id===id).reduce((s,x)=>s+prodNum(x.tax_deduction),0);
   const invoiceForTrip=id=>invoiceItems.find(x=>x.trip_id===id)?.invoice_id||'';
   const isBilled=t=>invoiceReadAllowed?!!invoiceForTrip(t.id):t.status==='SUDAH_INV';
   const totalFor=t=>prodNum(t.tariff_amount_snapshot);
-  const outstanding=i=>Math.max(0,prodNum(i.total_amount)-paidFor(i.id));
+  const outstanding=i=>Math.max(0,prodNum(i.total_amount)-paidFor(i.id)-taxFor(i.id));
   const editId=window.__bruTripEdit||'';
   const editTrip=trips.find(x=>x.id===editId&&!isBilled(x))||null;
   const editAreaId=window.__bruAreaEdit||'';
   const editArea=areas.find(x=>x.id===editAreaId)||null;
+  const invoiceEditId=window.__bruInvoiceEdit||'';
+  const editInvoice=invoices.find(x=>x.id===invoiceEditId)||null;
+  const editInvoiceTripIds=new Set(editInvoice?itemsFor(editInvoice.id).map(x=>x.trip_id):[]);
+  const editInvoiceLocked=!!editInvoice&&payments.some(x=>x.invoice_id===editInvoice.id);
   const selectedIds=window.__bruSelectedTrips instanceof Set?window.__bruSelectedTrips:new Set();
   window.__bruSelectedTrips=selectedIds;
   const unbilled=trips.filter(t=>!isBilled(t)&&t.status!=='BATAL');
+  const invoiceTrips=editInvoice?trips.filter(t=>t.status!=='BATAL'&&(!isBilled(t)||editInvoiceTripIds.has(t.id))):unbilled;
   const formatDate=s=>s?prodDateId(s):'-';
   const nextBruInvoiceNumber=invoiceDate=>{
     let max=0;
@@ -100,13 +106,13 @@ async function financeExpeditionBruPage(){
       '<div class="inline-actions"><button type="submit">'+(editTrip?'Simpan Perubahan':'Simpan Surat Jalan')+'</button>'+(editTrip?'<button type="button" id="bruTripCancel">Batal</button>':'')+'</div></form></section>';
   }
   html+='<section class="panel"><h3>Data Surat Jalan BRU</h3><div class="tablewrap"><table id="bruTripTable"><thead><tr><th>Tanggal</th><th>No. SJ</th><th>Sopir</th><th>No. Polisi</th><th>Muatan</th><th>Tonase</th><th>Wilayah</th><th>Tarif/kg</th><th>Berat Muatan</th><th>Total</th><th>Status</th><th>Aksi</th></tr></thead><tbody>'+
-    trips.map(t=>'<tr><td>'+formatDate(t.trip_date)+'</td><td>'+esc(t.sj_number)+'</td><td>'+esc(t.driver_name||'-')+'</td><td>'+esc(t.vehicle_number||vehicles.find(v=>v.id===t.vehicle_id)?.plate_number||'-')+'</td><td>'+esc(t.cargo_name||'-')+'</td><td>'+prodFmt(t.quantity||0,3)+' ton</td><td>'+esc(t.area_name_snapshot)+'</td><td>'+money(t.tariff_per_kg_snapshot||0)+'</td><td>'+prodFmt(t.billable_weight_kg_snapshot||0,0)+' kg</td><td><strong>'+money(totalFor(t))+'</strong></td><td>'+(isBilled(t)?'SUDAH INV':t.status==='BATAL'?'BATAL':'BELUM INV')+'</td><td>'+(canOps&&!isBilled(t)?'<div class="inline-actions"><button type="button" data-bru-trip-edit="'+esc(t.id)+'">Edit</button><button type="button" class="btn-danger" data-bru-trip-delete="'+esc(t.id)+'">Hapus</button></div>':'-')+'</td></tr>').join('')+
+    trips.map(t=>'<tr><td>'+formatDate(t.trip_date)+'</td><td>'+esc(t.sj_number)+'</td><td>'+esc(t.driver_name||'-')+'</td><td>'+esc(t.vehicle_number||vehicles.find(v=>v.id===t.vehicle_id)?.plate_number||'-')+'</td><td>'+esc(t.cargo_name||'-')+'</td><td>'+prodFmt(t.quantity||0,3)+' ton</td><td>'+esc(t.area_name_snapshot)+'</td><td>'+money(t.tariff_per_kg_snapshot||0)+'</td><td>'+prodFmt(prodNum(t.quantity||0)*1000,0)+' kg</td><td><strong>'+money(totalFor(t))+'</strong></td><td>'+(isBilled(t)?'SUDAH INV':t.status==='BATAL'?'BATAL':'BELUM INV')+'</td><td>'+(canOps&&!isBilled(t)?'<div class="inline-actions"><button type="button" data-bru-trip-edit="'+esc(t.id)+'">Edit</button><button type="button" class="btn-danger" data-bru-trip-delete="'+esc(t.id)+'">Hapus</button></div>':'-')+'</td></tr>').join('')+
     '</tbody></table></div>'+(trips.length?'':'<p class="muted">Belum ada Surat Jalan BRU.</p>')+'</section>';
   if(canFinance){
-    html+='<section class="panel"><h3>Buat INV BRU</h3><p class="muted">Pilih beberapa SJ yang belum masuk INV. Nomor INV dibuat otomatis.</p><form id="bruInvoiceForm" class="form-vertical"><label>Tanggal INV<input type="date" name="invoice_date" value="'+today+'" required></label><label>Jatuh Tempo<input type="date" name="due_date"></label><label>Catatan<textarea name="notes"></textarea></label><fieldset><legend>Pilih Surat Jalan</legend><div class="fx-trip-list">'+unbilled.map(t=>'<label class="fx-trip-option"><input type="checkbox" name="trip_ids" value="'+esc(t.id)+'" '+(selectedIds.has(t.id)?'checked':'')+'><span class="fx-trip-checkmark"></span><span class="fx-trip-text"><strong>'+esc(formatDate(t.trip_date)+' · SJ '+t.sj_number)+'</strong><small>'+esc(t.area_name_snapshot+' · '+money(totalFor(t)))+'</small></span></label>').join('')+'</div></fieldset><button type="submit" '+(!unbilled.length?'disabled':'')+'>Terbitkan INV BRU</button></form></section>';
+    html+='<section class="panel"><h3>'+(editInvoice?'Edit INV BRU':'Buat INV BRU')+'</h3><p class="muted">'+(editInvoice?'Ubah data INV dan daftar SJ sebelum ada pembayaran.':'Pilih beberapa SJ yang belum masuk INV. Nomor INV dibuat otomatis.')+'</p><form id="bruInvoiceForm" class="form-vertical"><label>Nomor INV<input name="invoice_number" value="'+esc(editInvoice?.invoice_number||'')+'" '+(editInvoice?'required':'readonly')+'></label><label>Tanggal INV<input type="date" name="invoice_date" value="'+esc(editInvoice?.invoice_date||today)+'" required></label><label>Jatuh Tempo<input type="date" name="due_date" value="'+esc(editInvoice?.due_date||'')+'"></label><label>Catatan<textarea name="notes">'+esc(editInvoice?.notes||'')+'</textarea></label><fieldset><legend>Pilih Surat Jalan</legend><div class="fx-trip-list">'+invoiceTrips.map(t=>'<label class="fx-trip-option"><input type="checkbox" name="trip_ids" value="'+esc(t.id)+'" '+((editInvoice?editInvoiceTripIds.has(t.id):selectedIds.has(t.id))?'checked':'')+' '+(editInvoiceLocked?'disabled':'')+'><span class="fx-trip-checkmark"></span><span class="fx-trip-text"><strong>'+esc(formatDate(t.trip_date)+' · SJ '+t.sj_number)+'</strong><small>'+esc(t.area_name_snapshot+' · '+money(totalFor(t)))+'</small></span></label>').join('')+'</div></fieldset>'+(editInvoiceLocked?'<p class="muted">INV ini sudah memiliki pembayaran sehingga tidak dapat diedit.</p>':'')+'<div class="inline-actions"><button type="submit" '+(!invoiceTrips.length||editInvoiceLocked?'disabled':'')+'>'+(editInvoice?'Simpan Perubahan INV':'Terbitkan INV BRU')+'</button>'+(editInvoice?'<button type="button" id="bruInvoiceCancel">Batal</button>':'')+'</div></form></section>';
   }
-  html+='<section class="panel"><h3>Daftar INV BRU</h3><div class="tablewrap"><table id="bruInvoiceTable"><thead><tr><th>No. INV</th><th>Tanggal</th><th>Jumlah SJ</th><th>Total</th><th>Dibayar</th><th>Sisa</th><th>Status</th><th>Aksi</th></tr></thead><tbody>'+
-    invoices.map(i=>'<tr><td><strong>'+esc(i.invoice_number)+'</strong></td><td>'+formatDate(i.invoice_date)+'</td><td>'+itemsFor(i.id).length+'</td><td>'+money(i.total_amount)+'</td><td>'+money(paidFor(i.id))+'</td><td>'+money(outstanding(i))+'</td><td>'+esc(i.status)+'</td><td><button type="button" data-bru-invoice-print="'+esc(i.id)+'">Cetak</button></td></tr>').join('')+
+  html+='<section class="panel"><h3>Daftar INV BRU</h3><div class="tablewrap"><table id="bruInvoiceTable"><thead><tr><th>No. INV</th><th>Tanggal</th><th>Jumlah SJ</th><th>Total</th><th>Dibayar</th><th>Potongan Pajak</th><th>Sisa</th><th>Status</th><th>Aksi</th></tr></thead><tbody>'+
+    invoices.map(i=>{const locked=payments.some(p=>p.invoice_id===i.id);return '<tr><td><strong>'+esc(i.invoice_number)+'</strong></td><td>'+formatDate(i.invoice_date)+'</td><td>'+itemsFor(i.id).length+'</td><td>'+money(i.total_amount)+'</td><td>'+money(paidFor(i.id))+'</td><td>'+money(taxFor(i.id))+'</td><td>'+money(outstanding(i))+'</td><td>'+esc(i.status)+'</td><td><div class="inline-actions"><button type="button" data-bru-invoice-print="'+esc(i.id)+'">Cetak</button>'+(locked||!canFinance?'<span class="muted">'+(locked?'Terkunci pembayaran':'Lihat saja')+'</span>':'<button type="button" data-bru-invoice-edit="'+esc(i.id)+'">Edit</button><button type="button" class="btn-danger" data-bru-invoice-delete="'+esc(i.id)+'">Hapus</button>')+'</div></td></tr>';}).join('')+
     '</tbody></table></div>'+(invoices.length?'':'<p class="muted">Belum ada INV BRU.</p>')+'</section>';
   layout(html);bindNumberInputs();if(err)msg(err.message);
   const tripForm=document.getElementById('bruTripForm'),areaSelect=document.getElementById('bruAreaSelect');
@@ -146,18 +152,29 @@ async function financeExpeditionBruPage(){
   document.querySelectorAll('[data-bru-area-delete]').forEach(b=>b.onclick=async()=>{const id=b.dataset.bruAreaDelete;if(!await appConfirm('Hapus wilayah tarif ini? Wilayah yang sudah dipakai transaksi tidak dapat dihapus.'))return;const {error}=await db.from('expedisi_bru_areas').delete().eq('id',id);if(error)return msg(error.message);await financeExpeditionBruPage();msg('Wilayah tarif dihapus.',true);});
   const invoiceForm=document.getElementById('bruInvoiceForm');
   if(invoiceForm)invoiceForm.onsubmit=async ev=>{
-    ev.preventDefault();const fd=new FormData(invoiceForm),ids=fd.getAll('trip_ids').map(String).filter(Boolean),chosen=unbilled.filter(t=>ids.includes(t.id));
-    if(!chosen.length)return msg('Pilih minimal satu Surat Jalan.');
-    const total=chosen.reduce((s,t)=>s+totalFor(t),0);
-    const {data:inv,error}=await db.from('expedisi_bru_invoices').insert({invoice_number:nextBruInvoiceNumber(String(fd.get('invoice_date'))),invoice_date:String(fd.get('invoice_date')),due_date:String(fd.get('due_date')||'')||null,total_amount:total,status:'TERBIT',notes:String(fd.get('notes')||'').trim()||null}).select('*').single();
+    ev.preventDefault();
+    const fd=new FormData(invoiceForm);
+    const ids=fd.getAll('trip_ids').map(String).filter(Boolean);
+    if(!ids.length)return msg('Pilih minimal satu Surat Jalan.');
+    const invoiceDate=String(fd.get('invoice_date')||'');
+    const invoiceNumber=editInvoice?String(fd.get('invoice_number')||'').trim():nextBruInvoiceNumber(invoiceDate);
+    if(!invoiceNumber)return msg('Nomor INV wajib diisi.');
+    const {error}=await db.rpc('finance_save_bru_invoice_v1',{
+      p_invoice_id:editInvoice?.id||null,
+      p_invoice_number:invoiceNumber,
+      p_invoice_date:invoiceDate,
+      p_due_date:String(fd.get('due_date')||'')||null,
+      p_trip_ids:ids,
+      p_notes:String(fd.get('notes')||'').trim()||null
+    });
     if(error)return msg(error.message);
-    const rows=chosen.map(t=>({invoice_id:inv.id,trip_id:t.id,area_name_snapshot:t.area_name_snapshot,tariff_code_snapshot:t.tariff_code_snapshot||null,tariff_amount_snapshot:t.tariff_amount_snapshot,amount:totalFor(t),tariff_per_kg_snapshot:t.tariff_per_kg_snapshot,billable_weight_kg_snapshot:t.billable_weight_kg_snapshot}));
-    const inserted=await db.from('expedisi_bru_invoice_items').insert(rows);
-    if(inserted.error){await db.from('expedisi_bru_invoices').delete().eq('id',inv.id);return msg('Detail INV gagal disimpan: '+inserted.error.message);}
-    const updated=await db.from('expedisi_bru_trips').update({status:'SUDAH_INV'}).in('id',ids);
-    if(updated.error){await db.from('expedisi_bru_invoice_items').delete().eq('invoice_id',inv.id);await db.from('expedisi_bru_invoices').delete().eq('id',inv.id);return msg('Status SJ gagal diperbarui: '+updated.error.message);}
-    window.__bruSelectedTrips=new Set();await financeExpeditionBruPage();msg('INV BRU '+inv.invoice_number+' berhasil diterbitkan.',true);
+    window.__bruInvoiceEdit='';
+    window.__bruSelectedTrips=new Set();
+    await financeExpeditionBruPage();
+    msg((editInvoice?'INV BRU berhasil diperbarui.':'INV BRU berhasil diterbitkan.')+' '+invoiceNumber,true);
   };
+  const invoiceCancel=document.getElementById('bruInvoiceCancel');
+  if(invoiceCancel)invoiceCancel.onclick=async()=>{window.__bruInvoiceEdit='';await financeExpeditionBruPage();};
   const paymentForm=document.getElementById('bruPaymentForm');
   if(paymentForm)paymentForm.onsubmit=async ev=>{
     ev.preventDefault();const fd=new FormData(paymentForm),invoiceId=String(fd.get('invoice_id')||''),amount=n(fd.get('amount')),inv=invoices.find(x=>x.id===invoiceId);
@@ -169,10 +186,19 @@ async function financeExpeditionBruPage(){
     if(up.error)return msg('Pembayaran tersimpan tetapi status INV belum diperbarui: '+up.error.message);
     await financeExpeditionBruPage();msg('Pembayaran BRU tersimpan.',true);
   };
+  document.querySelectorAll('[data-bru-invoice-edit]').forEach(b=>b.onclick=async()=>{window.__bruInvoiceEdit=b.dataset.bruInvoiceEdit||'';await financeExpeditionBruPage();document.getElementById('bruInvoiceForm')?.scrollIntoView({behavior:'smooth',block:'start'});});
+  document.querySelectorAll('[data-bru-invoice-delete]').forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.bruInvoiceDelete||'';
+    if(!await appConfirm('Hapus INV BRU ini? Surat Jalan yang tergabung akan kembali ke status BELUM INV. INV yang sudah memiliki pembayaran tidak dapat dihapus.'))return;
+    const {error}=await db.rpc('finance_delete_bru_invoice_v1',{p_invoice_id:id});
+    if(error)return msg(error.message);
+    window.__bruInvoiceEdit='';await financeExpeditionBruPage();msg('INV BRU dihapus dan Surat Jalan dikembalikan ke daftar belum INV.',true);
+  });
   document.querySelectorAll('[data-bru-invoice-print]').forEach(b=>b.onclick=async()=>{
     const inv=invoices.find(x=>x.id===b.dataset.bruInvoicePrint);if(!inv)return;
-    const rows=itemsFor(inv.id).map(x=>{const t=trips.find(v=>v.id===x.trip_id);return '<tr><td>'+esc(t?.sj_number||'-')+'</td><td>'+formatDate(t?.trip_date)+'</td><td>'+esc(t?.vehicle_number||'-')+'</td><td>'+esc(t?.driver_name||'-')+'</td><td>'+esc(x.area_name_snapshot)+'</td><td>'+prodFmt(x.billable_weight_kg_snapshot||0,0)+'</td><td>'+money(x.tariff_per_kg_snapshot||0)+'</td><td>'+money(x.amount)+'</td></tr>';}).join('');
-    const html='<section class="panel"><h3>INVOICE EKSPEDISI BRU MAJALENGKA</h3><p>No. INV: '+esc(inv.invoice_number)+'<br>Tanggal: '+formatDate(inv.invoice_date)+'<br>Jatuh Tempo: '+formatDate(inv.due_date)+'</p><h4>Kepada: BRU Majalengka</h4><div class="tablewrap"><table><thead><tr><th>No. SJ</th><th>Tanggal</th><th>No. Polisi</th><th>Sopir</th><th>Wilayah</th><th>Berat Muatan kg</th><th>Tarif/kg</th><th>Jumlah</th></tr></thead><tbody>'+rows+'</tbody></table></div><h3>Total: '+money(inv.total_amount)+'</h3><p>Status: '+esc(inv.status)+'</p></section>';
-    const holder=document.createElement('div');holder.innerHTML=html;root.appendChild(holder);await printFinanceDocument(holder.firstElementChild,'Invoice Expedisi BRU');holder.remove();
+    const rows=itemsFor(inv.id).map(x=>{const t=trips.find(v=>v.id===x.trip_id);return '<tr><td>'+esc(t?.sj_number||'-')+'</td><td>'+formatDate(t?.trip_date)+'</td><td>'+esc(t?.vehicle_number||'-')+'</td><td>'+esc(t?.driver_name||'-')+'</td><td>'+esc(x.area_name_snapshot)+'</td><td>'+prodFmt(prodNum(t?.quantity||0)*1000,0)+'</td><td>'+money(x.tariff_per_kg_snapshot||0)+'</td><td>'+money(x.amount)+'</td></tr>';}).join('');
+    const html='<section class="panel" id="bruInvoicePrintArea"><h3>INVOICE EKSPEDISI BRU MAJALENGKA</h3><p>No. INV: '+esc(inv.invoice_number)+'<br>Tanggal: '+formatDate(inv.invoice_date)+'<br>Jatuh Tempo: '+formatDate(inv.due_date)+'</p><h4>Kepada: BRU Majalengka</h4><div class="tablewrap"><table><thead><tr><th>No. SJ</th><th>Tanggal</th><th>No. Polisi</th><th>Sopir</th><th>Wilayah</th><th>Berat Aktual (kg)</th><th>Tarif Efektif/kg</th><th>Jumlah</th></tr></thead><tbody>'+rows+'</tbody></table></div><h3>Total: '+money(inv.total_amount)+'</h3><p>Status: '+esc(inv.status)+'</p></section>';
+    const holder=document.createElement('div');holder.innerHTML=html;root.appendChild(holder);
+    try{await printFinanceDocument('bruInvoicePrintArea','Invoice Expedisi BRU');}finally{holder.remove();}
   });
 }

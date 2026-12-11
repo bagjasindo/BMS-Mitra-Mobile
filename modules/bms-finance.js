@@ -2063,7 +2063,7 @@ async function financeExpeditionMaintenancePage(){
 }
 
 async function financeExpeditionProfitLossPage(){
-  const [tr,ir,iir,pr,sr,br,mr,cr]=await Promise.all([
+  const [tr,ir,iir,pr,sr,br,mr,cr,dpr]=await Promise.all([
     db.from('finance_expedition_trips').select('*').order('trip_date',{ascending:false}).order('created_at',{ascending:false}),
     db.from('finance_expedition_invoices').select('*').order('invoice_date',{ascending:false}).order('created_at',{ascending:false}),
     db.from('finance_expedition_invoice_items').select('invoice_id,trip_id'),
@@ -2071,16 +2071,17 @@ async function financeExpeditionProfitLossPage(){
     db.rpc('finance_expedition_summary_v1'),
     db.from('finance_expedition_bop').select('*').order('incurred_on',{ascending:false}).order('created_at',{ascending:false}),
     db.from('finance_expedition_maintenance').select('*').order('incurred_on',{ascending:false}).order('created_at',{ascending:false}),
-    db.from('expedition_customers').select('id,code,name,active').order('name',{ascending:true})
+    db.from('expedition_customers').select('id,code,name,active').order('name',{ascending:true}),
+    db.from('finance_expedition_driver_payouts').select('*').order('paid_on',{ascending:false})
   ]);
-  const trips=tr.data||[],invoices=ir.data||[],links=iir.data||[],payments=pr.data||[],summaries=sr.data||[],bops=br.data||[],maintenance=mr.data||[],customers=cr.data||[];
-  const err=[tr,ir,iir,pr,sr,br,mr,cr].find(x=>x.error)?.error;
+  const trips=tr.data||[],invoices=ir.data||[],links=iir.data||[],payments=pr.data||[],summaries=sr.data||[],bops=br.data||[],maintenance=mr.data||[],customers=cr.data||[],driverPayouts=dpr.data||[];
+  const err=[tr,ir,iir,pr,sr,br,mr,cr,dpr].find(x=>x.error)?.error;
 
   window.__fxReportState=window.__fxReportState||{view:'RINGKASAN',from:'',to:'',customer:'',vehicle:'',route:'',status:''};
   const st=window.__fxReportState;
   const views=[
     ['RINGKASAN','Ringkasan'],['PENDAPATAN','Pendapatan'],['PENERIMAAN','Penerimaan Kas'],['PIUTANG','Piutang'],
-    ['BOP','Kas Jalan / BOP'],['PERAWATAN','Servis / Perawatan'],['BUKU_BESAR','Buku Besar'],['LABA_RUGI','Laba / Rugi']
+    ['BOP','Kas Jalan / BOP'],['PERAWATAN','Servis / Perawatan'],['HAK_SOPIR','Hak Sopir'],['BUKU_BESAR','Buku Besar'],['LABA_RUGI','Laba / Rugi']
   ];
   const tripById=id=>trips.find(x=>x.id===id);
   const invoiceById=id=>invoices.find(x=>x.id===id);
@@ -2130,6 +2131,15 @@ async function financeExpeditionProfitLossPage(){
     if(st.vehicle&&String(x.vehicle||'')!==st.vehicle)return false;
     return true;
   });
+  const reportPayouts=driverPayouts.filter(p=>{
+    if(!inDate(p.paid_on))return false;
+    const inv=invoiceById(p.invoice_id);if(!inv)return false;
+    if(st.customer&&inv.customer_name!==st.customer)return false;
+    const ts=tripIdsForInvoice(p.invoice_id).map(tripById).filter(Boolean);
+    if(st.vehicle&&!ts.some(t=>String(t.vehicle||'')===st.vehicle))return false;
+    if(st.route&&!ts.some(t=>String(t.zone||'')===st.route))return false;
+    return true;
+  });
 
   const revenueRows=[];
   for(const inv of reportInvoices){
@@ -2140,11 +2150,13 @@ async function financeExpeditionProfitLossPage(){
   }
   const revenueTotal=revenueRows.reduce((n,x)=>n+x.amount,0);
   const cashTotal=reportPayments.reduce((n,x)=>n+prodNum(x.amount),0);
+  const taxTotal=reportPayments.reduce((n,x)=>n+prodNum(x.tax_deduction),0);
   const bopTotal=reportBops.reduce((n,x)=>n+prodNum(x.amount),0);
   const maintenanceTotal=reportMaint.reduce((n,x)=>n+prodNum(x.amount),0);
+  const driverPayoutTotal=reportPayouts.reduce((n,x)=>n+prodNum(x.payout_amount),0);
   const receivableTotal=reportInvoices.reduce((n,i)=>n+prodNum(summaryById(i.id)?.receivable||0),0);
-  const operationalProfit=revenueTotal-bopTotal;
-  const netProfit=operationalProfit-maintenanceTotal;
+  const operationalProfit=revenueTotal-taxTotal-bopTotal;
+  const netProfit=operationalProfit-maintenanceTotal-driverPayoutTotal;
 
   const showCustomer=['RINGKASAN','PENDAPATAN','PENERIMAAN','PIUTANG','BUKU_BESAR','LABA_RUGI'].includes(st.view);
   const showVehicle=['RINGKASAN','PENDAPATAN','PENERIMAAN','BOP','PERAWATAN','BUKU_BESAR','LABA_RUGI'].includes(st.view);
@@ -2157,6 +2169,8 @@ async function financeExpeditionProfitLossPage(){
       body='<div class="rhpp-summary-cards">'+
         '<div class="rhpp-summary-card"><span>Pendapatan</span><strong>Rp '+prodFmt(revenueTotal,0)+'</strong></div>'+
         '<div class="rhpp-summary-card"><span>Penerimaan Kas</span><strong>Rp '+prodFmt(cashTotal,0)+'</strong></div>'+
+        '<div class="rhpp-summary-card"><span>Pajak Dipotong</span><strong>Rp '+prodFmt(taxTotal,0)+'</strong></div>'+
+        '<div class="rhpp-summary-card"><span>Hak Sopir Dibayar</span><strong>Rp '+prodFmt(driverPayoutTotal,0)+'</strong></div>'+
         '<div class="rhpp-summary-card"><span>Piutang</span><strong>Rp '+prodFmt(receivableTotal,0)+'</strong></div>'+
         '<div class="rhpp-summary-card"><span>Kas Jalan / BOP</span><strong>Rp '+prodFmt(bopTotal,0)+'</strong></div>'+
         '<div class="rhpp-summary-card"><span>Servis / Perawatan</span><strong>Rp '+prodFmt(maintenanceTotal,0)+'</strong></div>'+
@@ -2164,10 +2178,12 @@ async function financeExpeditionProfitLossPage(){
       '</div>';
     }else{
       body='<div class="tablewrap"><table><thead><tr><th>Komponen</th><th>Nilai</th></tr></thead><tbody>'+
-        '<tr><td>Pendapatan Expedisi</td><td>Rp '+prodFmt(revenueTotal,0)+'</td></tr>'+
+        '<tr><td>Pendapatan Expedisi (Bruto)</td><td>Rp '+prodFmt(revenueTotal,0)+'</td></tr>'+
+        '<tr><td>Potongan Pajak</td><td>Rp '+prodFmt(taxTotal,0)+'</td></tr>'+
         '<tr><td>Kas Jalan / BOP Operasional</td><td>Rp '+prodFmt(bopTotal,0)+'</td></tr>'+
         '<tr><td><strong>Laba Operasional</strong></td><td><strong>Rp '+prodFmt(operationalProfit,0)+'</strong></td></tr>'+
         '<tr><td>Servis / Perawatan</td><td>Rp '+prodFmt(maintenanceTotal,0)+'</td></tr>'+
+        '<tr><td>Hak Sopir Nanang Dibayar</td><td>Rp '+prodFmt(driverPayoutTotal,0)+'</td></tr>'+
         '<tr><td><strong>Laba Bersih Expedisi</strong></td><td><strong>Rp '+prodFmt(netProfit,0)+'</strong></td></tr>'+
         '</tbody></table></div>'+
         '<div class="rhpp-summary-cards" style="margin-top:14px">'+
@@ -2197,6 +2213,10 @@ async function financeExpeditionProfitLossPage(){
       reportPayments.map(p=>{const i=invoiceById(p.invoice_id);return '<tr><td>'+prodDateId(p.paid_on)+'</td><td>'+esc(i?.customer_name||'-')+'</td><td>'+esc(i?.invoice_number||'-')+'</td><td>'+esc(p.method||'-')+'</td><td>'+esc(p.reference||'-')+'</td><td>Rp '+prodFmt(p.amount,0)+'</td><td>'+esc(p.notes||'-')+'</td></tr>';}).join('')+
       '</tbody></table></div>'+
       (reportPayments.length?'<div class="rhpp-summary-cards" style="margin-top:14px"><div class="rhpp-summary-card"><span>Total Kas Diterima</span><strong>Rp '+prodFmt(cashTotal,0)+'</strong></div><div class="rhpp-summary-card"><span>Jumlah Penerimaan</span><strong>'+reportPayments.length+'</strong></div></div>':'<p class="muted">Tidak ada penerimaan kas pada filter ini.</p>');
+  }else if(st.view==='HAK_SOPIR'){
+    body='<div class="tablewrap"><table><thead><tr><th>Tanggal Bayar</th><th>Invoice</th><th>Sopir</th><th>Jumlah SJ</th><th>Bagian Bruto</th><th>Pajak Proporsional</th><th>Bagian Kas Bersih</th><th>Bagian Perusahaan</th><th>Dibayar</th></tr></thead><tbody>'+
+      reportPayouts.map(x=>{const inv=invoiceById(x.invoice_id);return '<tr><td>'+prodDateId(x.paid_on)+'</td><td>'+esc(inv?.invoice_number||'-')+'</td><td>'+esc(x.driver_name)+'</td><td>'+prodFmt(x.trip_count,0)+'</td><td>Rp '+prodFmt(x.gross_share,0)+'</td><td>Rp '+prodFmt(x.tax_share,0)+'</td><td>Rp '+prodFmt(x.net_cash_share,0)+'</td><td>Rp '+prodFmt(x.company_fee,0)+'</td><td><strong>Rp '+prodFmt(x.payout_amount,0)+'</strong></td></tr>';}).join('')+
+      '</tbody></table></div>'+(reportPayouts.length?'':'<p class="muted">Belum ada pembayaran hak sopir pada periode ini.</p>');
   }else if(st.view==='PIUTANG'){
     const rows=reportInvoices.map(i=>({i,s:summaryById(i.id)}));
     body='<div class="tablewrap"><table><thead><tr><th>Invoice</th><th>Tanggal</th><th>Jatuh Tempo</th><th>Pelanggan</th><th>Tagihan</th><th>Dibayar</th><th>Sisa</th><th>Status</th></tr></thead><tbody>'+
@@ -2217,11 +2237,12 @@ async function financeExpeditionProfitLossPage(){
     const ledger=[];
     reportPayments.forEach(p=>{const i=invoiceById(p.invoice_id);ledger.push({date:p.paid_on,type:'KAS MASUK',detail:'Penerimaan '+(i?.customer_name||'Expedisi')+(i?.invoice_number?' · '+i.invoice_number:''),debit:prodNum(p.amount),credit:0,ref:p.reference||''});});
     reportBops.forEach(x=>{const t=tripById(x.trip_id);ledger.push({date:x.incurred_on,type:'KAS KELUAR',detail:'Kas Jalan/BOP '+(x.route||t?.zone||'Expedisi'),debit:0,credit:prodNum(x.amount),ref:x.reference||''});});
+    reportPayouts.forEach(x=>{const inv=invoiceById(x.invoice_id);ledger.push({date:x.paid_on,type:'KAS KELUAR',detail:'Hak Sopir '+x.driver_name+' · '+(inv?.invoice_number||''),debit:0,credit:prodNum(x.payout_amount),ref:x.reference||inv?.invoice_number||''});});
     reportMaint.forEach(x=>ledger.push({date:x.incurred_on,type:'KAS KELUAR',detail:'Servis/Perawatan '+String(x.category||'').replaceAll('_',' '),debit:0,credit:prodNum(x.amount),ref:x.reference||''}));
     ledger.sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.type).localeCompare(String(b.type)));
     let running=0;
     const rows=ledger.map(x=>{running+=x.debit-x.credit;return {...x,balance:running};});
-    body='<div class="rhpp-summary-cards"><div class="rhpp-summary-card"><span>Kas Masuk</span><strong>Rp '+prodFmt(cashTotal,0)+'</strong></div><div class="rhpp-summary-card"><span>Kas Keluar</span><strong>Rp '+prodFmt(bopTotal+maintenanceTotal,0)+'</strong></div><div class="rhpp-summary-card rhpp-summary-value"><span>Saldo Bersih</span><strong>Rp '+prodFmt(cashTotal-bopTotal-maintenanceTotal,0)+'</strong></div></div>'+
+    body='<div class="rhpp-summary-cards"><div class="rhpp-summary-card"><span>Kas Masuk</span><strong>Rp '+prodFmt(cashTotal,0)+'</strong></div><div class="rhpp-summary-card"><span>Kas Keluar</span><strong>Rp '+prodFmt(bopTotal+maintenanceTotal+driverPayoutTotal,0)+'</strong></div><div class="rhpp-summary-card rhpp-summary-value"><span>Saldo Bersih</span><strong>Rp '+prodFmt(cashTotal-bopTotal-maintenanceTotal-driverPayoutTotal,0)+'</strong></div></div>'+
       '<p class="muted">Buku Besar Expedisi menampilkan arus kas aktual: penerimaan pelanggan, Kas Jalan/BOP, dan servis/perawatan. Pendapatan invoice yang belum diterima tidak ditambahkan lagi agar kas tidak dihitung dua kali.</p>'+
       '<div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Rincian</th><th>Referensi</th><th>Masuk</th><th>Keluar</th><th>Saldo</th></tr></thead><tbody>'+
       rows.map(x=>'<tr><td>'+prodDateId(x.date)+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.detail)+'</td><td>'+esc(x.ref||'-')+'</td><td>'+(x.debit?'Rp '+prodFmt(x.debit,0):'-')+'</td><td>'+(x.credit?'Rp '+prodFmt(x.credit,0):'-')+'</td><td><strong>Rp '+prodFmt(x.balance,0)+'</strong></td></tr>').join('')+

@@ -1321,21 +1321,22 @@ async function financeExpeditionMasterPage(){
 
 
 async function financeExpeditionPaymentPage(){
-  const [ir,sr,pr,bruIr,bruPr,payoutR,editableR]=await Promise.all([
+  const [ir,sr,pr,bruIr,bruPr,payoutR,editableR,shareR]=await Promise.all([
     db.from('finance_expedition_invoices').select('*').order('invoice_date',{ascending:false}).order('created_at',{ascending:false}),
     db.rpc('finance_expedition_summary_v1'),
     db.from('finance_expedition_payments').select('*').order('paid_on',{ascending:false}).order('created_at',{ascending:false}),
     db.from('expedisi_bru_invoices').select('*').order('invoice_date',{ascending:false}).order('created_at',{ascending:false}),
     db.from('expedisi_bru_payments').select('*').order('paid_on',{ascending:false}).order('created_at',{ascending:false}),
     db.rpc('finance_expedition_driver_payout_preview_v1'),
-    db.rpc('finance_expedition_payment_editable_ids_v1')
+    db.rpc('finance_expedition_payment_editable_ids_v1'),
+    db.rpc('finance_expedition_driver_invoice_shares_v1')
   ]);
-  const invoices=ir.data||[],summaries=sr.data||[],payments=pr.data||[],bruInvoices=bruIr.data||[],bruPayments=bruPr.data||[],payoutPreview=payoutR.data||[],editablePaymentIds=new Set((editableR.data||[]).map(x=>x.payment_id));
+  const invoices=ir.data||[],summaries=sr.data||[],payments=pr.data||[],bruInvoices=bruIr.data||[],bruPayments=bruPr.data||[],payoutPreview=payoutR.data||[],editablePaymentIds=new Set((editableR.data||[]).map(x=>x.payment_id)),driverShares=shareR.data||[];
   const bruPaidFor=id=>bruPayments.filter(x=>x.invoice_id===id).reduce((n,x)=>n+prodNum(x.amount),0);
   const bruTaxFor=id=>bruPayments.filter(x=>x.invoice_id===id).reduce((n,x)=>n+prodNum(x.tax_deduction),0);
   const bountyTaxFor=id=>payments.filter(x=>x.invoice_id===id).reduce((n,x)=>n+prodNum(x.tax_deduction),0);
   const bruOutstanding=i=>Math.max(0,prodNum(i.total_amount)-bruPaidFor(i.id)-bruTaxFor(i.id));
-  const err=[ir,sr,pr,bruIr,bruPr,payoutR,editableR].find(x=>x.error)?.error;
+  const err=[ir,sr,pr,bruIr,bruPr,payoutR,editableR,shareR].find(x=>x.error)?.error;
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const invoiceLabel=id=>{
     const i=invoices.find(x=>x.id===id),x=summaries.find(v=>v.invoice_id===id);
@@ -1381,9 +1382,9 @@ async function financeExpeditionPaymentPage(){
       combinedInvoiceRows.map(x=>'<tr><td>'+esc(x.source)+'</td><td>'+esc(x.number)+'</td><td>'+esc(x.customer)+'</td><td>Rp '+prodFmt(x.total,0)+'</td><td>Rp '+prodFmt(x.paid,0)+'</td><td>Rp '+prodFmt(x.tax,0)+'</td><td><strong>Rp '+prodFmt(x.outstanding,0)+'</strong></td><td>'+esc(x.status)+'</td></tr>').join('')+
     '</tbody></table></div>'+(combinedInvoiceRows.length?'':'<p class="muted">Belum ada invoice Expedisi.</p>')+'</section>'+
     '<section class="panel"><h3>Hak Nanang dari INV yang Sudah Dibayar</h3><p class="muted">Bagian kas bersih dibagi proporsional menurut nilai SJ. Hak Nanang adalah bagian kas bersih Nanang dikurangi Rp100.000 untuk setiap SJ Nanang yang dibayar. Pembayaran hak sopir dicatat satu kali sebagai pengeluaran kas.</p>'+
-      '<div class="tablewrap"><table><thead><tr><th>INV</th><th>Jumlah SJ Nanang</th><th>Bagian Kas Bersih</th><th>Pajak Proporsional</th><th>Bagian Perusahaan</th><th>Hak Nanang</th><th>Status</th></tr></thead><tbody>'+
-      payoutPreview.map(x=>'<tr><td>'+esc(x.invoice_number)+'</td><td>'+prodFmt(x.nanang_sj_count,0)+'</td><td>Rp '+prodFmt(x.nanang_net_cash_share,0)+'</td><td>Rp '+prodFmt(x.nanang_tax_share,0)+'</td><td>Rp '+prodFmt(x.company_fee,0)+'</td><td><strong>Rp '+prodFmt(x.payout_due,0)+'</strong></td><td>'+(x.payout_id?'DIBAYAR '+prodDateId(x.payout_paid_on):'<span class="finance-status finance-status-wait">MENUNGGU PEMBAYARAN</span>')+'</td></tr>').join('')+
-      '</tbody></table></div>'+(payoutPreview.length?'':'<p class="muted">Belum ada INV Bounty yang lunas dan memuat SJ Nanang sejak aturan ini berlaku.</p>')+
+      '<div class="tablewrap"><table><thead><tr><th>INV</th><th>Sopir</th><th>Jumlah SJ</th><th>Bagian Bruto</th><th>Pajak Proporsional</th><th>Bagian Kas Bersih</th><th>Hak Perusahaan</th><th>Hak Sopir</th><th>Status</th></tr></thead><tbody>'+
+      driverShares.map(x=>'<tr><td>'+esc(x.invoice_number)+'</td><td>'+esc(x.driver_name)+'</td><td>'+prodFmt(x.sj_count,0)+'</td><td>Rp '+prodFmt(x.gross_share,0)+'</td><td>Rp '+prodFmt(x.tax_share,0)+'</td><td>Rp '+prodFmt(x.net_cash_share,0)+'</td><td>Rp '+prodFmt(x.company_retained,0)+'</td><td><strong>Rp '+prodFmt(x.driver_payout,0)+'</strong></td><td>'+(x.driver_name.toLowerCase()==='nanang'?(x.payout_paid?'DIBAYAR '+prodDateId(x.payout_paid_on):'MENUNGGU PEMBAYARAN'):'MENJADI PENDAPATAN PERUSAHAAN')+'</td></tr>').join('')+
+      '</tbody></table></div>'+(driverShares.length?'':'<p class="muted">Belum ada INV Bounty yang lunas sejak aturan ini berlaku.</p>')+
       '<form id="fxDriverPayoutForm" class="form-vertical compact-form"><h4>Catat Pembayaran Hak Nanang</h4>'+
       '<label>INV<select name="invoice_id" required><option value="">Pilih INV yang belum dibayarkan hak sopir</option>'+payoutPreview.filter(x=>!x.payout_id).map(x=>'<option value="'+esc(x.invoice_id)+'" '+(window.__fxDriverPayoutInvoice===x.invoice_id?'selected':'')+'>'+esc(x.invoice_number+' · Hak Rp '+prodFmt(x.payout_due,0))+'</option>').join('')+'</select></label>'+
       '<label>Tanggal Dibayar<input name="paid_on" type="date" value="'+today+'" required></label>'+

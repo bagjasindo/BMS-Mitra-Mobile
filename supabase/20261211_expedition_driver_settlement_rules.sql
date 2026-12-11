@@ -329,49 +329,42 @@ begin
 end $$;
 
 create or replace function public.finance_expedition_profit_loss_v2()
-returns table(expedition_revenue numeric,operational_bop numeric,operational_profit numeric,maintenance_bop numeric,net_profit numeric,cash_received numeric,receivable numeric)
+returns table(
+  expedition_revenue numeric,operational_bop numeric,operational_profit numeric,
+  maintenance_bop numeric,net_profit numeric,cash_received numeric,receivable numeric
+)
 language sql security definer set search_path=''
 as $$
- with revenue_bounty as (
-  select coalesce(sum(t.trip_price+t.additional-t.deduction),0)::numeric amount
-  from public.finance_expedition_invoices i join public.finance_expedition_invoice_items ii on ii.invoice_id=i.id
-  join public.finance_expedition_trips t on t.id=ii.trip_id where i.status in ('ISSUED','PAID')
- ), revenue_bru as (
-  select coalesce(sum(i.total_amount),0)::numeric amount from public.expedisi_bru_invoices i where i.status in ('TERBIT','LUNAS')
- ), operational as (
-  select coalesce(sum(amount),0)::numeric amount from public.finance_expedition_bop
-  where category not in ('SERVIS','BAN','PAJAK_KENDARAAN','PERBAIKAN')
- ), maintenance as (
-  select coalesce(sum(amount),0)::numeric amount from public.finance_expedition_maintenance
- ), paid_bounty as (
-  select coalesce(sum(amount),0)::numeric amount from public.finance_expedition_payments
- ), paid_bru as (
-  select coalesce(sum(amount),0)::numeric amount from public.expedisi_bru_payments
- ), tax_all as (
-  select coalesce((select sum(tax_deduction) from public.finance_expedition_payments),0)
-       + coalesce((select sum(tax_deduction) from public.expedisi_bru_payments),0)::numeric amount
- ), driver_payout as (
-  select coalesce(sum(payout_amount),0)::numeric amount from public.finance_expedition_driver_payouts
- ), receivable_bru as (
-  select coalesce(sum(greatest(i.total_amount-coalesce(p.paid,0)-coalesce(p.tax,0),0)),0)::numeric amount
-  from public.expedisi_bru_invoices i left join (
-   select invoice_id,sum(amount) paid,sum(tax_deduction) tax from public.expedisi_bru_payments group by invoice_id
-  ) p on p.invoice_id=i.id where i.status in ('TERBIT','LUNAS')
- ), receivable_bounty as (
-  select greatest(coalesce(sum(t.trip_price+t.additional-t.deduction),0)
-    -coalesce((select sum(amount+tax_deduction) from public.finance_expedition_payments),0),0)::numeric amount
-  from public.finance_expedition_invoices i join public.finance_expedition_invoice_items ii on ii.invoice_id=i.id
-  join public.finance_expedition_trips t on t.id=ii.trip_id where i.status in ('ISSUED','PAID')
- )
- select revenue_bounty.amount+revenue_bru.amount,
-  operational.amount,
-  revenue_bounty.amount+revenue_bru.amount-tax_all.amount-operational.amount,
-  maintenance.amount,
-  revenue_bounty.amount+revenue_bru.amount-tax_all.amount-operational.amount-maintenance.amount-driver_payout.amount,
-  paid_bounty.amount+paid_bru.amount,
-  receivable_bounty.amount+receivable_bru.amount
- from revenue_bounty,revenue_bru,operational,maintenance,paid_bounty,paid_bru,tax_all,driver_payout,receivable_bounty,receivable_bru
- where private.my_bms_role() in ('ADMIN'::public.bms_role,'KEUANGAN'::public.bms_role,'OWNER'::public.bms_role);
+  with revenue as (
+    select coalesce(sum(t.trip_price+t.additional-t.deduction),0)::numeric amount
+    from public.finance_expedition_invoices i
+    join public.finance_expedition_invoice_items ii on ii.invoice_id=i.id
+    join public.finance_expedition_trips t on t.id=ii.trip_id
+    where i.status in ('ISSUED','PAID')
+  ), operational as (
+    select coalesce(sum(amount),0)::numeric amount from public.finance_expedition_bop
+    where category not in ('SERVIS','BAN','PAJAK_KENDARAAN','PERBAIKAN')
+  ), maintenance as (
+    select coalesce(sum(amount),0)::numeric amount from public.finance_expedition_maintenance
+  ), paid as (
+    select coalesce(sum(amount),0)::numeric amount from public.finance_expedition_payments
+  ), tax as (
+    select coalesce(sum(tax_deduction),0)::numeric amount from public.finance_expedition_payments
+  ), driver_payout as (
+    select coalesce(sum(payout_amount),0)::numeric amount from public.finance_expedition_driver_payouts
+  ), receivable as (
+    select greatest(coalesce(sum(t.trip_price+t.additional-t.deduction),0)
+      -coalesce((select sum(amount+tax_deduction) from public.finance_expedition_payments),0),0)::numeric amount
+    from public.finance_expedition_invoices i
+    join public.finance_expedition_invoice_items ii on ii.invoice_id=i.id
+    join public.finance_expedition_trips t on t.id=ii.trip_id
+    where i.status in ('ISSUED','PAID')
+  )
+  select revenue.amount,operational.amount,revenue.amount-tax.amount-operational.amount,
+    maintenance.amount,revenue.amount-tax.amount-operational.amount-maintenance.amount-driver_payout.amount,
+    paid.amount,receivable.amount
+  from revenue,operational,maintenance,paid,tax,driver_payout,receivable
+  where private.my_bms_role() in ('ADMIN'::public.bms_role,'KEUANGAN'::public.bms_role,'OWNER'::public.bms_role);
 $$;
 revoke execute on function public.finance_expedition_profit_loss_v2() from public,anon;
 grant execute on function public.finance_expedition_profit_loss_v2() to authenticated;

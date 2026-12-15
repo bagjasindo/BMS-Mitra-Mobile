@@ -18,7 +18,7 @@ const SHELL=[
   './modules/bms-inventory.js?v=2389-master-search',
   './modules/bms-performance.js?v=2394-admin-performance',
   './modules/bms-expedition-reports.js?v=2395-logistics-expedition',
-  './modules/bms-admin.js?v=2428-bounty-driver-selection',
+  './modules/bms-admin.js?v=2430-invoice-pdf-contrast',
   './modules/bms-rhpp-details.js?v=2404-rhpp-all-harvest-rows',
   './modules/bms-rhpp-users.js?v=2404-rhpp-all-harvest-rows',
   './modules/bms-dashboard-reports.js?v=2414-recording-ip-fix',
@@ -49,7 +49,6 @@ self.addEventListener('fetch',event=>{
   const req=event.request;
   if(req.method!=='GET')return;
   const url=new URL(req.url);
-  // Never cache API responses or another application's resources.
   if(url.origin!==self.location.origin||!url.pathname.startsWith(new URL(self.registration.scope).pathname))return;
 
   if(req.mode==='navigate'){
@@ -90,7 +89,6 @@ self.addEventListener('fetch',event=>{
     }))
   );
 });
-
 
 self.addEventListener('message',event=>{
   if(event.data&&event.data.type==='SKIP_WAITING')self.skipWaiting();

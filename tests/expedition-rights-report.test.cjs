@@ -29,7 +29,7 @@ test('Penerimaan Bounty menampilkan pajak otomatis dan laporan penerimaan memisa
   assert.match(source,/fxPaymentTaxPreview/);
   assert.match(source,/Potongan Pajak \(otomatis\)/);
   assert.match(source,/tax_deduction\|\|0/);
-  assert.match(source,/Total Potongan Pajak/);
+  assert.match(source,/Total Pajak Dipotong/);
 });
 
 test('Rincian Hak per SJ menampilkan status pembayaran pada tingkat INV',()=>{

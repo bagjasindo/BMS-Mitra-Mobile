@@ -1,5 +1,5 @@
 const CACHE_PREFIX='bms-pwa-shell-';
-const CACHE_NAME=CACHE_PREFIX+'v2428-bounty-driver-selection';
+const CACHE_NAME=CACHE_PREFIX+'v2430-invoice-pdf-contrast';
 const SHELL=[
   './',
   './index.html',

@@ -13,7 +13,7 @@ test('Invoice PDF uses high-contrast table text, borders and print colors',()=>{
   assert.match(source,/const rowBg=idx%2===0\?'#f7fafd':'#dcebf7'/);
   assert.match(source,/bgcolor=/);
   assert.match(source,/text-align:left!important/);
-  assert.match(source,/text-align:left!important;vertical-align:top/);
+  assert.match(source,/text-align:left!important;text-align-last:left!important;vertical-align:top/);
 });
 
 

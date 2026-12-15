@@ -6,6 +6,18 @@ const source=fs.readFileSync(path.join(__dirname,'../modules/bms-finance.js'),'u
 const navigation=fs.readFileSync(path.join(__dirname,'../main-2321.js'),'utf8');
 const dispatch=fs.readFileSync(path.join(__dirname,'../modules/bms-admin.js'),'utf8');
 
+test('Invoice PDF uses high-contrast table text, borders and print colors',()=>{
+  assert.match(source,/print-color-adjust:exact!important/);
+  assert.match(source,/border:1px solid #64748b;padding:6px 4px/);
+  assert.match(source,/background:#174f73!important;background-color:#174f73!important;color:#fff!important/);
+  assert.match(source,/const rowBg=idx%2===0\?'#f7fafd':'#dcebf7'/);
+  assert.match(source,/bgcolor=/);
+  assert.match(source,/text-align:left!important/);
+  assert.match(source,/vertical-align:top;text-align:left!important;text-align-last:left!important/);
+});
+
+
+
 test('Rincian Hak Sopir memiliki menu Keuangan tersendiri dan membuka halaman khusus',()=>{
   assert.match(navigation,/rincian_hak_sopir:'Rincian Hak Sopir'/);
   assert.match(navigation,/subgroup\('Expedisi',expeditionItems\)/);

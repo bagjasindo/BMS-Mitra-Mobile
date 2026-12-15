@@ -8,8 +8,9 @@ const dispatch=fs.readFileSync(path.join(__dirname,'../modules/bms-admin.js'),'u
 
 test('Invoice PDF uses high-contrast table text, borders and print colors',()=>{
   assert.match(source,/print-color-adjust:exact!important/);
-  assert.match(source,/border:1px solid #777;color:#111!important/);
-  assert.match(source,/background:#245d80!important;color:#fff!important/);
+  assert.match(source,/border:1px solid #64748b;color:#111!important/);
+  assert.match(source,/background:#174f73!important;color:#fff!important/);
+  assert.match(source,/tbody tr:nth-child\(even\)\{background:#eaf1f6!important\}/);
 });
 
 test('Rincian Hak Sopir memiliki menu Keuangan tersendiri dan membuka halaman khusus',()=>{

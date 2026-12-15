@@ -70,8 +70,11 @@ Dokumen ini menjadi daftar kerja untuk sesi perbaikan Expedisi berikutnya. **Pen
 Menu/halaman **Rincian Hak** belum tersedia dan harus masuk daftar pekerjaan tersendiri; jangan menganggap laporan ringkasan Hak Sopir sudah menggantikannya.
 
 Kebutuhan minimum Rincian Hak:
-- Menampilkan rincian **per INV, per sopir, dan per SJ**, bukan hanya total per invoice.
-- Setiap baris memuat tanggal trip/SJ, nomor SJ, nomor INV, pelanggan, sopir, kendaraan, area/rute, nilai bruto SJ, proporsi nilai invoice, alokasi pajak, kas bersih yang menjadi dasar pembagian, dan status pembayaran.
+- Menampilkan rincian **satu baris untuk setiap SJ**; jangan menggabungkan beberapa SJ menjadi satu baris total sopir/INV. Sediakan subtotal per sopir dan per INV.
+- Kolom setiap baris SJ: tanggal trip/SJ, nomor SJ, nomor INV, pelanggan, sopir, kendaraan, area/rute, nilai bruto SJ, pajak proporsional, bagian kas bersih, hak perusahaan, hak sopir, dan status.
+- Hak Nanang dihitung per SJ: bagian kas bersih SJ dikurangi Rp100.000 untuk setiap SJ Nanang yang sudah dibayar. Hak perusahaan untuk SJ Nanang adalah Rp100.000/SJ. Hak Arip Indirwan adalah seluruh bagian kas bersih yang menjadi pendapatan perusahaan; hak sopir Rp0.
+- Status setiap baris harus jelas, misalnya menunggu pembayaran pelanggan, menunggu pembayaran hak sopir, sudah dibayar, atau menjadi pendapatan perusahaan. Tampilkan tanggal pembayaran hak jika sudah dibayar.
+- Sediakan filter **Semua Sopir / Nanang / Arip Indirwan / sopir lainnya**, serta filter periode, INV, nomor SJ, kendaraan, pelanggan, dan status. Filter sopir harus bekerja pada baris SJ, bukan hanya mengubah ringkasan.
 - Untuk Nanang, tampilkan jumlah SJ Nanang, hak kas bersih proporsional, potongan perusahaan Rp100.000 × jumlah SJ Nanang, serta nilai akhir yang menjadi hak/dibayarkan kepada Nanang.
 - Untuk Arip Indirwan, tampilkan bagian bersih proporsional yang menjadi pendapatan perusahaan; jangan membuat hak bayar sopir atau potongan Rp100.000/SJ.
 - Jika satu INV memuat beberapa sopir, tampilkan pembagian masing-masing sopir secara terpisah dan pastikan total alokasi dapat direkonsiliasi dengan nilai invoice, pajak, dan kas aktual.

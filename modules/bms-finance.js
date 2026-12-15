@@ -2083,7 +2083,7 @@ async function financeExpeditionMaintenancePage(){
 }
 
 async function financeExpeditionProfitLossPage(){
-  const [tr,ir,iir,pr,sr,br,mr,cr,dpr,dsr,bir,biir,bpr,btr]=await Promise.all([
+  const [tr,ir,iir,pr,sr,br,mr,cr,dpr,dsr,bir,biir,bpr,btr,bra]=await Promise.all([
     db.from('finance_expedition_trips').select('*').order('trip_date',{ascending:false}).order('created_at',{ascending:false}),
     db.from('finance_expedition_invoices').select('*').order('invoice_date',{ascending:false}).order('created_at',{ascending:false}),
     db.from('finance_expedition_invoice_items').select('invoice_id,trip_id'),
@@ -2097,11 +2097,12 @@ async function financeExpeditionProfitLossPage(){
     db.from('expedisi_bru_invoices').select('*').order('invoice_date',{ascending:false}).order('created_at',{ascending:false}),
     db.from('expedisi_bru_invoice_items').select('invoice_id,trip_id'),
     db.from('expedisi_bru_payments').select('*').order('paid_on',{ascending:false}).order('created_at',{ascending:false}),
-    db.from('expedisi_bru_trips').select('*').order('trip_date',{ascending:false}).order('created_at',{ascending:false})
+    db.from('expedisi_bru_trips').select('*').order('trip_date',{ascending:false}).order('created_at',{ascending:false}),
+    db.from('expedisi_bru_cash_advances').select('*').order('issued_on',{ascending:false}).order('created_at',{ascending:false})
   ]);
   const trips=tr.data||[],invoices=ir.data||[],links=iir.data||[],payments=pr.data||[],summaries=sr.data||[],bops=br.data||[],maintenance=mr.data||[],customers=cr.data||[],driverPayouts=dpr.data||[],driverShares=dsr.data||[];
-  const bruInvoices=bir.data||[],bruLinks=biir.data||[],bruPayments=bpr.data||[],bruTrips=btr.data||[];
-  const err=[tr,ir,iir,pr,sr,br,mr,cr,dpr,dsr,bir,biir,bpr,btr].find(x=>x.error)?.error;
+  const bruInvoices=bir.data||[],bruLinks=biir.data||[],bruPayments=bpr.data||[],bruTrips=btr.data||[],bruCashAdvances=bra.data||[];
+  const err=[tr,ir,iir,pr,sr,br,mr,cr,dpr,dsr,bir,biir,bpr,btr,bra].find(x=>x.error)?.error;
 
   window.__fxReportState=window.__fxReportState||{view:'RINGKASAN',from:'',to:'',customer:'',vehicle:'',route:'',status:'',driver:''};
   const st=window.__fxReportState;
@@ -2158,6 +2159,13 @@ async function financeExpeditionProfitLossPage(){
     return true;
   });
   const reportBruPayments=bruPayments.filter(p=>inDate(p.paid_on)&&bruInvoiceMatches(bruInvoiceById(p.invoice_id)));
+  const reportBruCashAdvances=bruCashAdvances.filter(a=>{
+    const t=bruTripById(a.trip_id);
+    if(st.vehicle&&String(a.vehicle||t?.vehicle_number||'')!==st.vehicle)return false;
+    if(st.route&&String(a.route||t?.area_name_snapshot||'')!==st.route)return false;
+    if(st.customer&&st.customer!=='BRU Majalengka')return false;
+    return inDate(a.issued_on)||(a.status==='SETTLED'&&inDate(a.settled_on));
+  });
   const allReportPayments=[
     ...reportPayments.map(p=>({...p,source:'BOUNTY',invoice:invoiceById(p.invoice_id)})),
     ...reportBruPayments.map(p=>({...p,source:'BRU',invoice:bruInvoiceById(p.invoice_id)}))
@@ -2240,6 +2248,11 @@ async function financeExpeditionProfitLossPage(){
   const receivableTotal=bountyReceivable+bruReceivable;
   const operationalProfit=revenueTotal-taxTotal-bopTotal;
   const netProfit=operationalProfit-maintenanceTotal-driverPayoutDueTotal;
+  const bruCashIssuedTotal=reportBruCashAdvances.filter(a=>inDate(a.issued_on)&&a.status!=='VOID').reduce((n,a)=>n+prodNum(a.amount),0);
+  const bruCashReturnedTotal=reportBruCashAdvances.filter(a=>a.status==='SETTLED'&&inDate(a.settled_on)).reduce((n,a)=>n+prodNum(a.cash_returned),0);
+  const bruCashAdditionalTotal=reportBruCashAdvances.filter(a=>a.status==='SETTLED'&&inDate(a.settled_on)).reduce((n,a)=>n+prodNum(a.additional_paid),0);
+  const directBopCashOutTotal=reportBops.filter(x=>!String(x.reference||'').startsWith('BRU-KAS-JALAN-REALISASI:')).reduce((n,x)=>n+prodNum(x.amount),0);
+  const cashBopOutTotal=directBopCashOutTotal+bruCashIssuedTotal+bruCashAdditionalTotal;
 
   const showCustomer=['RINGKASAN','PENDAPATAN','PENERIMAAN','PIUTANG','RINCIAN_HAK','BUKU_BESAR','LABA_RUGI'].includes(st.view);
   const showVehicle=['RINGKASAN','PENDAPATAN','PENERIMAAN','BOP','PERAWATAN','RINCIAN_HAK','BUKU_BESAR','LABA_RUGI'].includes(st.view);
@@ -2332,14 +2345,22 @@ async function financeExpeditionProfitLossPage(){
   }else if(st.view==='BUKU_BESAR'){
     const ledger=[];
     allReportPayments.forEach(p=>{const i=p.invoice;ledger.push({date:p.paid_on,type:'KAS MASUK',detail:'Penerimaan '+(i?.customer_name||'BRU Majalengka')+(i?.invoice_number?' · '+i.invoice_number:''),debit:prodNum(p.amount),credit:0,ref:p.reference||''});});
-    reportBops.forEach(x=>{const t=tripById(x.trip_id),bt=bruTripById(x.bru_trip_id);ledger.push({date:x.incurred_on,type:'KAS KELUAR',detail:'Kas Jalan/BOP '+(x.route||t?.zone||bt?.area_name_snapshot||'Expedisi'),debit:0,credit:prodNum(x.amount),ref:x.reference||''});});
+    reportBops.filter(x=>!String(x.reference||'').startsWith('BRU-KAS-JALAN-REALISASI:')).forEach(x=>{const t=tripById(x.trip_id),bt=bruTripById(x.bru_trip_id);ledger.push({date:x.incurred_on,type:'KAS KELUAR',detail:'BOP Expedisi '+(x.route||t?.zone||bt?.area_name_snapshot||'Expedisi'),debit:0,credit:prodNum(x.amount),ref:x.reference||''});});
+    reportBruCashAdvances.forEach(a=>{
+      const t=bruTripById(a.trip_id),sj=t?.sj_number||'SJ BRU';
+      if(a.status!=='VOID'&&inDate(a.issued_on))ledger.push({date:a.issued_on,type:'KAS KELUAR',detail:'Kas Jalan BRU '+sj,debit:0,credit:prodNum(a.amount),ref:a.reference||''});
+      if(a.status==='SETTLED'&&inDate(a.settled_on)&&prodNum(a.cash_returned)>0)ledger.push({date:a.settled_on,type:'KAS MASUK',detail:'Pengembalian Kas Jalan BRU '+sj,debit:prodNum(a.cash_returned),credit:0,ref:a.reference||''});
+      if(a.status==='SETTLED'&&inDate(a.settled_on)&&prodNum(a.additional_paid)>0)ledger.push({date:a.settled_on,type:'KAS KELUAR',detail:'Tambahan Kas Jalan BRU '+sj,debit:0,credit:prodNum(a.additional_paid),ref:a.reference||''});
+    });
     reportPayouts.forEach(x=>{const inv=invoiceById(x.invoice_id);ledger.push({date:x.paid_on,type:'KAS KELUAR',detail:'Hak Sopir '+x.driver_name+' · '+(inv?.invoice_number||''),debit:0,credit:prodNum(x.payout_amount),ref:x.reference||inv?.invoice_number||''});});
     reportMaint.forEach(x=>ledger.push({date:x.incurred_on,type:'KAS KELUAR',detail:'Servis/Perawatan '+String(x.category||'').replaceAll('_',' '),debit:0,credit:prodNum(x.amount),ref:x.reference||''}));
     ledger.sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.type).localeCompare(String(b.type)));
     let running=0;
     const rows=ledger.map(x=>{running+=x.debit-x.credit;return {...x,balance:running};});
-    body='<div class="rhpp-summary-cards"><div class="rhpp-summary-card"><span>Kas Masuk</span><strong>Rp '+prodFmt(cashTotal,0)+'</strong></div><div class="rhpp-summary-card"><span>Kas Keluar</span><strong>Rp '+prodFmt(bopTotal+maintenanceTotal+driverPayoutTotal,0)+'</strong></div><div class="rhpp-summary-card rhpp-summary-value"><span>Saldo Bersih</span><strong>Rp '+prodFmt(cashTotal-bopTotal-maintenanceTotal-driverPayoutTotal,0)+'</strong></div></div>'+
-      '<p class="muted">Buku Besar Expedisi menampilkan arus kas aktual: penerimaan pelanggan, Kas Jalan/BOP, dan servis/perawatan. Pendapatan invoice yang belum diterima tidak ditambahkan lagi agar kas tidak dihitung dua kali.</p>'+
+    const ledgerCashIn=cashTotal+bruCashReturnedTotal;
+    const ledgerCashOut=cashBopOutTotal+maintenanceTotal+driverPayoutTotal;
+    body='<div class="rhpp-summary-cards"><div class="rhpp-summary-card"><span>Kas Masuk</span><strong>Rp '+prodFmt(ledgerCashIn,0)+'</strong></div><div class="rhpp-summary-card"><span>Kas Keluar</span><strong>Rp '+prodFmt(ledgerCashOut,0)+'</strong></div><div class="rhpp-summary-card rhpp-summary-value"><span>Saldo Bersih</span><strong>Rp '+prodFmt(ledgerCashIn-ledgerCashOut,0)+'</strong></div></div>'+
+      '<p class="muted">Buku Besar Expedisi menampilkan arus kas aktual Bounty dan BRU. Kas Jalan BRU dicatat saat diberikan, uang kembali dan tambahan kas saat penyelesaian. Baris biaya aktual dari pertanggungjawaban tidak diulang sebagai kas keluar karena sudah diwakili oleh pergerakan uang muka tersebut. Pendapatan invoice yang belum diterima tidak ditambahkan lagi.</p>'+
       '<div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Rincian</th><th>Referensi</th><th>Masuk</th><th>Keluar</th><th>Saldo</th></tr></thead><tbody>'+
       rows.map(x=>'<tr><td>'+prodDateId(x.date)+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.detail)+'</td><td>'+esc(x.ref||'-')+'</td><td>'+(x.debit?'Rp '+prodFmt(x.debit,0):'-')+'</td><td>'+(x.credit?'Rp '+prodFmt(x.credit,0):'-')+'</td><td><strong>Rp '+prodFmt(x.balance,0)+'</strong></td></tr>').join('')+
       '</tbody></table></div>'+(rows.length?'':'<p class="muted">Tidak ada transaksi kas pada filter ini.</p>');

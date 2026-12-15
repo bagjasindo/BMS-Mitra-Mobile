@@ -65,6 +65,23 @@ Dokumen ini menjadi daftar kerja untuk sesi perbaikan Expedisi berikutnya. **Pen
 9. **Ekspor & cetak:** uji PDF, Excel, filter tanggal, filter pelanggan/sopir/kendaraan/rute, total, dan kesesuaian dengan tampilan.
 10. **Audit akhir:** jalankan uji lintas-menu dan rekonsiliasi angka; pastikan Bounty dan BRU tidak saling memengaruhi.
 
+### Temuan tambahan — Rincian Hak Expedisi belum tersedia
+
+Menu/halaman **Rincian Hak** belum tersedia dan harus masuk daftar pekerjaan tersendiri; jangan menganggap laporan ringkasan Hak Sopir sudah menggantikannya.
+
+Kebutuhan minimum Rincian Hak:
+- Menampilkan rincian **per INV, per sopir, dan per SJ**, bukan hanya total per invoice.
+- Setiap baris memuat tanggal trip/SJ, nomor SJ, nomor INV, pelanggan, sopir, kendaraan, area/rute, nilai bruto SJ, proporsi nilai invoice, alokasi pajak, kas bersih yang menjadi dasar pembagian, dan status pembayaran.
+- Untuk Nanang, tampilkan jumlah SJ Nanang, hak kas bersih proporsional, potongan perusahaan Rp100.000 × jumlah SJ Nanang, serta nilai akhir yang menjadi hak/dibayarkan kepada Nanang.
+- Untuk Arip Indirwan, tampilkan bagian bersih proporsional yang menjadi pendapatan perusahaan; jangan membuat hak bayar sopir atau potongan Rp100.000/SJ.
+- Jika satu INV memuat beberapa sopir, tampilkan pembagian masing-masing sopir secara terpisah dan pastikan total alokasi dapat direkonsiliasi dengan nilai invoice, pajak, dan kas aktual.
+- Tampilkan status jelas: menunggu pembayaran pelanggan, sudah lunas pelanggan, hak belum dibayar, hak sudah dibayar, atau tidak berlaku untuk sopir tersebut. Tanggal dan metode pembayaran hak ditampilkan bila ada.
+- Sediakan filter periode, INV, sopir, kendaraan, pelanggan, dan status; dukung cetak/PDF dan Excel dengan angka yang sama seperti layar.
+- Jangan menghitung hak dari invoice yang belum dibayar. Jangan mencatat pembayaran hak sebagai arus kas keluar sebelum pembayaran benar-benar dilakukan.
+- Sediakan drill-down dari ringkasan ke detail SJ dan dasar perhitungan, agar setiap nominal dapat ditelusuri. Jangan mengubah data historis atau mengarang sopir untuk SJ yang belum memiliki atribusi.
+
+**Uji penerimaan:** jumlah hak per SJ harus sama dengan rekap per sopir dan per INV; total kas bersih teralokasi harus cocok dengan kas aktual setelah pajak; potongan Nanang harus tepat Rp100.000 per SJ Nanang yang dibayar; Arip tidak terkena potongan dan tidak memperoleh pembayaran hak sopir terpisah.
+
 ### Temuan awal — menu Penerimaan Expedisi
 Temuan ini berasal dari pemeriksaan kode saat audit 2026-12-11; belum ada perubahan kode maupun database.
 

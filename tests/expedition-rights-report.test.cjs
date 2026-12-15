@@ -56,3 +56,13 @@ test('Rincian Hak juga memasukkan setiap SJ dari INV BRU dengan sumber data dan 
   assert.match(source,/ATURAN HAK BRU BELUM DITETAPKAN/);
   assert.match(source,/x\.source==='BRU'/);
 });
+
+test('Laporan Per Sopir memakai alur pilih INV, buka rincian, lalu pilih sopir',()=>{
+  assert.match(source,/__fxDriverReportFlow/);
+  assert.match(source,/fxDriverFlowInvoice/);
+  assert.match(source,/fxDriverFlowOpen/);
+  assert.match(source,/fxDriverFlowDriver/);
+  assert.match(source,/selectedFlowRows=selectedFlowInvoice\?hakPerSjRows\.filter/);
+  assert.match(source,/selectedFlowReportRows=selectedFlowDriver\?selectedFlowRows\.filter/);
+  assert.match(source,/BRU: aturan hak perusahaan dan hak sopir belum ditetapkan/);
+});

@@ -56,7 +56,8 @@ async function logisticsExpeditionReportPage(){
 
 function expeditionDriverSettlementModel(input={}){
   const trips=Array.isArray(input.trips)?input.trips:[];
-  const driverName=String(input.driverName||'Nanang').trim().toLowerCase();
+  const driverName=String(input.driverName||'').trim().toLowerCase();
+  const settlementType=String(input.settlementType||'UNCONFIGURED').trim().toUpperCase();
   const feePerTrip=Number.isFinite(Number(input.feePerTrip))?Number(input.feePerTrip):100000;
   const numeric=v=>Number.isFinite(Number(v))?Number(v):0;
   const driverTrips=trips.filter(t=>String(t.driver||'').trim().toLowerCase()===driverName);
@@ -68,11 +69,13 @@ function expeditionDriverSettlementModel(input={}){
   const ratio=invoiceTotal>0?grossShare/invoiceTotal:0;
   const taxShare=taxDeduction*ratio;
   const netCashShare=cashReceived*ratio;
-  const companyFee=driverTrips.length*feePerTrip;
-  const valid=driverTrips.length===0||invoiceTotal>0&&netCashShare+0.0001>=companyFee;
+  const companyFee=settlementType==='PERSONAL_VEHICLE'?driverTrips.length*feePerTrip:0;
+  const payoutDue=settlementType==='COMPANY_VEHICLE'?netCashShare:
+    settlementType==='PERSONAL_VEHICLE'?Math.max(0,netCashShare-companyFee):0;
+  const valid=settlementType!=='UNCONFIGURED'&&(driverTrips.length===0||invoiceTotal>0&&netCashShare+0.0001>=companyFee);
   return {
-    driverName:input.driverName||'Nanang',sjCount:driverTrips.length,invoiceTotal,grossShare,
-    taxShare,netCashShare,companyFee,payoutDue:driverTrips.length?Math.max(0,netCashShare-companyFee):0,
-    valid,reason:valid?'': 'Bagian kas bersih sopir lebih kecil dari potongan perusahaan per SJ.'
+    driverName:input.driverName||'',settlementType,sjCount:driverTrips.length,invoiceTotal,grossShare,
+    taxShare,netCashShare,companyFee,payoutDue,companyRetained:companyFee,
+    valid,reason:valid?'':settlementType==='UNCONFIGURED'?'Skema sopir belum diatur di Master Expedisi.':'Bagian kas bersih sopir lebih kecil dari potongan perusahaan per SJ.'
   };
 }

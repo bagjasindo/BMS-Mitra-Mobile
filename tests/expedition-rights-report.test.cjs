@@ -39,11 +39,22 @@ test('Pajak dan kas bersih dibagi proporsional setelah INV dibayar',()=>{
   assert.match(source,/const net=isPaid&&gross>0\?invoiceCash\*ratio:null/);
 });
 
-test('Aturan Nanang dan Arip tidak dicampur dengan aturan sopir lain yang belum ditetapkan',()=>{
-  assert.match(source,/const company=isNanang\?100000:isArip\?\(isPaid\?net:null\):null/);
-  assert.match(source,/const driverRight=isNanang\?\(isPaid\?Math\.max\(0,net-100000\):null\):isArip\?0:null/);
-  assert.match(source,/KAS BERSIH KURANG DARI POTONGAN RP100\.000/);
-  assert.match(source,/ATURAN HAK BELUM DITETAPKAN/);
+test('Hak sopir Bounty ditentukan dari settlement_type Master, bukan nama sopir',()=>{
+  assert.match(source,/db\.from\('expedition_drivers'\)\.select\('id,code,name,settlement_type'\)/);
+  assert.match(source,/const driverSettlementType=name=>driverMasters\.find/);
+  assert.match(source,/const personal=settlementType==='PERSONAL_VEHICLE',companyVehicle=settlementType==='COMPANY_VEHICLE'/);
+  assert.match(source,/const driverRight=isPaid&&personal\?Math\.max\(0,net-100000\):isPaid&&companyVehicle\?net:null/);
+  assert.match(source,/MASTER SOPIR BELUM DIATUR/);
+  assert.match(source,/Bounty: skema mengikuti Master Sopir/);
+  assert.doesNotMatch(source,/const isArip=driver\.toLowerCase\(\)==='arip indirwan'/);
+});
+
+test('Pembayaran hak sopir tersedia untuk semua skema Master melalui RPC generik',()=>{
+  assert.match(source,/finance_expedition_driver_payout_preview_v2/);
+  assert.match(source,/finance_pay_expedition_driver_payout_v2/);
+  assert.match(source,/p_driver_name:driverName/);
+  assert.match(source,/Pilih INV dan sopir yang belum dibayar/);
+  assert.match(source,/Skema Master:/);
 });
 
 test('Rincian Hak per SJ menampilkan potongan pajak, hak perusahaan, hak sopir, dan status',()=>{
@@ -71,7 +82,7 @@ test('Rincian Hak juga memasukkan setiap SJ dari INV BRU dengan sumber data dan 
 });
 
 test('Baris SJ Bounty diberi sumber BOUNTY agar sopir seperti Nanang muncul pada pilihan INV',()=>{
-  assert.match(source,/hakPerSjRows\.push\(\{source:'BOUNTY',invoice:inv,trip,driver,gross,tax,net,company,driverRight,status,paidOn:payout\?\.paid_on\|\|null\}\)/);
+  assert.match(source,/hakPerSjRows\.push\(\{source:'BOUNTY',invoice:inv,trip,driver,settlementType,gross,tax,net,company,driverRight,status,paidOn:payout\?\.paid_on\|\|null\}\)/);
   assert.match(source,/selectedFlowRows=selectedFlowInvoice\?hakPerSjRows\.filter\(x=>x\.source===selectedFlowInvoice\.source&&x\.invoice\.id===selectedFlowInvoice\.invoice\.id\)/);
 });
 
@@ -83,4 +94,20 @@ test('Laporan Per Sopir memakai alur pilih INV, buka rincian, lalu pilih sopir',
   assert.match(source,/selectedFlowRows=selectedFlowInvoice\?hakPerSjRows\.filter/);
   assert.match(source,/selectedFlowReportRows=selectedFlowDriver\?selectedFlowRows\.filter/);
   assert.match(source,/BRU: aturan hak perusahaan dan hak sopir belum ditetapkan/);
+});
+
+
+test('Laba Rugi Global memasukkan pembayaran hak sopir tanpa menghitung ganda perawatan',()=>{
+  assert.match(source,/const labaExp=prodNum\(exp\.net_profit\)\+perawatanExp/);
+  assert.match(source,/Setelah hak sopir, sebelum perawatan/);
+});
+
+test('SQL settlement menghitung hak berdasarkan Master dan mendukung pembayaran per sopir',()=>{
+  const migration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261215160000_expedition_driver_master_settlement_v2.sql'),'utf8');
+  assert.match(migration,/left join public\.expedition_drivers d on lower\(btrim\(d\.name\)\)=lower\(btrim\(t\.driver\)\)/);
+  assert.match(migration,/d\.settlement_type='PERSONAL_VEHICLE'/);
+  assert.match(migration,/d\.settlement_type='COMPANY_VEHICLE'/);
+  assert.match(migration,/finance_expedition_driver_payout_preview_v2/);
+  assert.match(migration,/finance_pay_expedition_driver_payout_v2/);
+  assert.match(migration,/p_driver_name text/);
 });

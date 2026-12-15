@@ -17,7 +17,7 @@ test('Rincian Hak menampilkan INV Bounty yang sudah dibuat, termasuk belum lunas
   assert.match(source,/for\(const inv of reportInvoices\.filter\(x=>x\.status!=='VOID'\)\)/);
   assert.doesNotMatch(source,/if\(!inv\|\|inv\.status!=='PAID'\)continue/);
   assert.match(source,/MENUNGGU PEMBAYARAN/);
-  assert.match(source,/Menunggu INV dibayar/);
+  assert.match(source,/Menunggu pembayaran/);
 });
 
 test('Pajak dan kas bersih dibagi proporsional setelah INV dibayar',()=>{

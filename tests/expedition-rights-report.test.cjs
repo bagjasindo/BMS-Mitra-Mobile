@@ -1,3 +1,11 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'../modules/bms-finance.js'),'utf8');
+const navigation=fs.readFileSync(path.join(__dirname,'../main-2321.js'),'utf8');
+const dispatch=fs.readFileSync(path.join(__dirname,'../modules/bms-admin.js'),'utf8');
+
 test('Invoice PDF uses high-contrast table text, borders and print colors',()=>{
   assert.match(source,/print-color-adjust:exact!important/);
   assert.match(source,/border:1px solid #64748b;padding:6px 4px/);
@@ -8,13 +16,7 @@ test('Invoice PDF uses high-contrast table text, borders and print colors',()=>{
   assert.match(source,/text-align:left!important;vertical-align:top/);
 });
 
-const {test}=require('node:test');
-const assert=require('node:assert/strict');
-const fs=require('node:fs');
-const path=require('node:path');
-const source=fs.readFileSync(path.join(__dirname,'../modules/bms-finance.js'),'utf8');
-const navigation=fs.readFileSync(path.join(__dirname,'../main-2321.js'),'utf8');
-const dispatch=fs.readFileSync(path.join(__dirname,'../modules/bms-admin.js'),'utf8');
+
 
 test('Rincian Hak Sopir memiliki menu Keuangan tersendiri dan membuka halaman khusus',()=>{
   assert.match(navigation,/rincian_hak_sopir:'Rincian Hak Sopir'/);

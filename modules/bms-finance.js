@@ -2190,26 +2190,31 @@ async function financeExpeditionProfitLossPage(){
   const reportDriverShares=driverShares.filter(x=>invoiceMatches(invoiceById(x.invoice_id)));
   const driverNames=[...new Set(trips.map(t=>String(t.driver||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
   const hakPerSjRows=[];
-  for(const share of reportDriverShares){
-    const inv=invoiceById(share.invoice_id),sum=summaryById(share.invoice_id);
-    if(!inv||inv.status!=='PAID')continue;
+  // Tampilkan seluruh INV Bounty yang sudah dibuat; pajak/kas aktual menunggu penerimaan.
+  for(const inv of reportInvoices.filter(x=>x.status!=='VOID')){
+    const sum=summaryById(inv.id);
     const invoiceTrips=tripIdsForInvoice(inv.id).map(tripById).filter(Boolean);
     const invoicePayments=payments.filter(p=>p.invoice_id===inv.id);
+    const isPaid=inv.status==='PAID';
     const invoiceTax=invoicePayments.reduce((n,p)=>n+prodNum(p.tax_deduction),0);
     const invoiceCash=invoicePayments.reduce((n,p)=>n+prodNum(p.amount),0);
-    const invoiceGross=prodNum(sum?.invoice_total||inv.total_amount||0);
+    const tripGrossTotal=invoiceTrips.reduce((n,t)=>n+prodNum(t.trip_price)+prodNum(t.additional)-prodNum(t.deduction),0);
+    const invoiceGross=prodNum(sum?.invoice_total||inv.total_amount||tripGrossTotal);
     if(invoiceGross<=0)continue;
     for(const trip of invoiceTrips){
       const driver=String(trip.driver||'').trim();
-      if(!driver||driver.toLowerCase()!==String(share.driver_name||'').trim().toLowerCase())continue;
+      if(!driver)continue;
       const gross=prodNum(trip.trip_price)+prodNum(trip.additional)-prodNum(trip.deduction);
       const ratio=gross/invoiceGross;
-      const tax=gross>0?invoiceTax*ratio:0;
-      const net=gross>0?invoiceCash*ratio:0;
+      const tax=isPaid&&gross>0?invoiceTax*ratio:null;
+      const net=isPaid&&gross>0?invoiceCash*ratio:null;
       const isNanang=driver.toLowerCase()==='nanang';
       const isArip=driver.toLowerCase()==='arip indirwan';
       const payout=driverPayouts.find(p=>p.invoice_id===inv.id&&String(p.driver_name||'').toLowerCase()===driver.toLowerCase());
-      hakPerSjRows.push({invoice:inv,trip,driver,gross,tax,net,company:isNanang?100000:isArip?net:null,driverRight:isNanang?Math.max(0,net-100000):isArip?0:null,status:isNanang?(net+0.0001<100000?'KAS BERSIH KURANG DARI POTONGAN RP100.000':payout?'DIBAYAR BERSAMA INV':'BELUM DIBAYAR'):isArip?'PENDAPATAN PERUSAHAAN':'ATURAN HAK BELUM DITETAPKAN',paidOn:payout?.paid_on||null});
+      const company=isNanang?100000:isArip?(isPaid?net:null):null;
+      const driverRight=isNanang?(isPaid?Math.max(0,net-100000):null):isArip?0:null;
+      const status=!isPaid?'MENUNGGU PEMBAYARAN':isNanang?(net+0.0001<100000?'KAS BERSIH KURANG DARI POTONGAN RP100.000':payout?'DIBAYAR':'BELUM DIBAYAR'):isArip?'PENDAPATAN PERUSAHAAN':'ATURAN HAK BELUM DITETAPKAN';
+      hakPerSjRows.push({invoice:inv,trip,driver,gross,tax,net,company,driverRight,status,paidOn:payout?.paid_on||null});
     }
   }
   const reportHakPerSj=hakPerSjRows.filter(x=>!st.driver||(st.driver==='__OTHER__'? !['nanang','arip indirwan'].includes(x.driver.toLowerCase()):x.driver===st.driver));
@@ -2312,12 +2317,12 @@ async function financeExpeditionProfitLossPage(){
   }else if(st.view==='RINCIAN_HAK'){
     const totalGross=reportHakPerSj.reduce((n,x)=>n+x.gross,0),totalTax=reportHakPerSj.reduce((n,x)=>n+x.tax,0),totalNet=reportHakPerSj.reduce((n,x)=>n+x.net,0);
     const totalCompany=reportHakPerSj.reduce((n,x)=>n+(x.company??0),0),totalDriver=reportHakPerSj.reduce((n,x)=>n+(x.driverRight??0),0);
-    body='<p class="muted">Satu baris untuk setiap SJ pada INV Bounty yang sudah lunas. Pajak invoice dibagi proporsional ke setiap SJ. Kolom "Harus Dibayar ke Sopir" adalah kewajiban pembayaran perusahaan kepada sopir, bukan nilai pajak.</p>'+
+    body='<p class="muted">Satu baris untuk setiap SJ pada INV Bounty yang sudah dibuat. Untuk INV belum dibayar, pajak dan kas bersih menunggu pencatatan penerimaan. Setelah lunas, keduanya dibagi proporsional berdasarkan nilai bruto SJ. Kolom "Harus Dibayar ke Sopir" adalah kewajiban perusahaan kepada sopir.</p>'+
       '<div class="rhpp-summary-cards"><div class="rhpp-summary-card"><span>Jumlah SJ</span><strong>'+reportHakPerSj.length+'</strong></div><div class="rhpp-summary-card"><span>Total Bruto SJ</span><strong>Rp '+prodFmt(totalGross,0)+'</strong></div><div class="rhpp-summary-card"><span>Total Pajak Dipotong</span><strong>Rp '+prodFmt(totalTax,0)+'</strong></div><div class="rhpp-summary-card"><span>Total Kas Bersih Diterima</span><strong>Rp '+prodFmt(totalNet,0)+'</strong></div><div class="rhpp-summary-card"><span>Total Hak Perusahaan</span><strong>Rp '+prodFmt(totalCompany,0)+'</strong></div><div class="rhpp-summary-card rhpp-summary-value"><span>Total Harus Dibayar ke Sopir</span><strong>Rp '+prodFmt(totalDriver,0)+'</strong></div></div>'+
       '<div class="tablewrap"><table><thead><tr><th>Tgl INV</th><th>INV</th><th>No. SJ</th><th>Tgl SJ</th><th>Pelanggan</th><th>Sopir</th><th>Kendaraan</th><th>Area/Rute</th><th>Bruto SJ</th><th>Pajak Dipotong</th><th>Kas Bersih Diterima</th><th>Hak Perusahaan</th><th>Harus Dibayar ke Sopir</th><th>Status Pembayaran</th></tr></thead><tbody>'+
-      reportHakPerSj.map(x=>'<tr><td>'+prodDateId(x.invoice.invoice_date)+'</td><td>'+esc(x.invoice.invoice_number)+'</td><td>'+esc(x.trip.mts_sj||'-')+'</td><td>'+prodDateId(x.trip.trip_date)+'</td><td>'+esc(x.invoice.customer_name||'-')+'</td><td>'+esc(x.driver)+'</td><td>'+esc(x.trip.vehicle||'-')+'</td><td>'+esc(x.trip.zone||'-')+'</td><td>Rp '+prodFmt(x.gross,0)+'</td><td>Rp '+prodFmt(x.tax,0)+'</td><td>Rp '+prodFmt(x.net,0)+'</td><td>'+(x.company===null?'<span class="muted">Belum diatur</span>':'Rp '+prodFmt(x.company,0))+'</td><td>'+(x.driverRight===null?'<span class="muted">Belum diatur</span>':'<strong>Rp '+prodFmt(x.driverRight,0)+'</strong>')+'</td><td>'+esc(x.status)+(x.paidOn?' · '+prodDateId(x.paidOn):'')+'</td></tr>').join('')+
+      reportHakPerSj.map(x=>'<tr><td>'+prodDateId(x.invoice.invoice_date)+'</td><td>'+esc(x.invoice.invoice_number)+'</td><td>'+esc(x.trip.mts_sj||'-')+'</td><td>'+prodDateId(x.trip.trip_date)+'</td><td>'+esc(x.invoice.customer_name||'-')+'</td><td>'+esc(x.driver)+'</td><td>'+esc(x.trip.vehicle||'-')+'</td><td>'+esc(x.trip.zone||'-')+'</td><td>Rp '+prodFmt(x.gross,0)+'</td><td>'+(x.tax===null?'<span class="muted">Menunggu INV dibayar</span>':'Rp '+prodFmt(x.tax,0))+'</td><td>'+(x.net===null?'<span class="muted">Menunggu INV dibayar</span>':'Rp '+prodFmt(x.net,0))+'</td><td>'+(x.company===null?'<span class="muted">Belum dapat dihitung</span>':'Rp '+prodFmt(x.company,0))+'</td><td>'+(x.driverRight===null?'<span class="muted">Menunggu pembayaran</span>':'<strong>Rp '+prodFmt(x.driverRight,0)+'</strong>')+'</td><td>'+esc(x.status)+(x.paidOn?' · '+prodDateId(x.paidOn):'')+'</td></tr>').join('')+
       '</tbody><tfoot><tr><th colspan="8">TOTAL BARIS TERHITUNG</th><th>Rp '+prodFmt(totalGross,0)+'</th><th>Rp '+prodFmt(totalTax,0)+'</th><th>Rp '+prodFmt(totalNet,0)+'</th><th>Rp '+prodFmt(totalCompany,0)+'</th><th>Rp '+prodFmt(totalDriver,0)+'</th><th></th></tr></tfoot></table></div>'+
-      (reportHakPerSj.length?'':'<p class="muted">Belum ada rincian SJ dari INV Bounty yang lunas dan memenuhi aturan hak pada filter ini.</p>')+
+      (reportHakPerSj.length?'':'<p class="muted">Belum ada SJ pada INV Bounty yang sudah dibuat dan memenuhi filter ini.</p>')+
       '<p class="muted">Nanang: harus dibayar = kas bersih proporsional dikurangi Rp100.000 per SJ; Rp100.000 per SJ menjadi hak perusahaan. Arip Indirwan: kas bersih proporsional menjadi pendapatan perusahaan dan harus dibayar ke sopir Rp0. Sopir lain belum dihitung karena aturan haknya belum ditetapkan.</p>';
   }else if(st.view==='HAK_SOPIR'){
     body='<div class="tablewrap"><table><thead><tr><th>Tanggal INV</th><th>Invoice</th><th>Sopir</th><th>Jumlah SJ</th><th>Bagian Bruto</th><th>Pajak Proporsional</th><th>Bagian Kas Bersih</th><th>Bagian Perusahaan</th><th>Dibayar</th></tr></thead><tbody>'+
@@ -2366,9 +2371,10 @@ async function financeExpeditionProfitLossPage(){
       '</tbody></table></div>'+(rows.length?'':'<p class="muted">Tidak ada transaksi kas pada filter ini.</p>');
   }
 
-  let html='<section class="panel"><div class="rhpp-section-head"><div><h3>Laporan Expedisi</h3><p class="muted">Pusat pemeriksaan Expedisi. Input tetap dilakukan dari menu operasional masing-masing.</p></div><div class="report-actions"><button type="button" id="fxReportCenterPrint">Cetak / PDF</button><button type="button" id="fxReportCenterPrintExcel">Excel</button></div></div>'+
+  const isDedicatedRightsMenu=tab==='rincian_hak_sopir';
+  let html='<section class="panel"><div class="rhpp-section-head"><div><h3>'+(isDedicatedRightsMenu?'Rincian Hak Sopir':'Laporan Expedisi')+'</h3><p class="muted">'+(isDedicatedRightsMenu?'Rincian hak per SJ untuk INV Bounty yang sudah dibuat.':'Pusat pemeriksaan Expedisi. Input tetap dilakukan dari menu operasional masing-masing.')+'</p></div><div class="report-actions"><button type="button" id="fxReportCenterPrint">Cetak / PDF</button><button type="button" id="fxReportCenterPrintExcel">Excel</button></div></div>'+
     '<div class="form-vertical compact-form">'+
-      '<label>Pilih Laporan<select id="fxReportView">'+views.map(v=>'<option value="'+v[0]+'" '+(st.view===v[0]?'selected':'')+'>'+v[1]+'</option>').join('')+'</select></label>'+
+      (isDedicatedRightsMenu?'':'<label>Pilih Laporan<select id="fxReportView">'+views.map(v=>'<option value="'+v[0]+'" '+(st.view===v[0]?'selected':'')+'>'+v[1]+'</option>').join('')+'</select></label>')+
       '<label>Tanggal Dari<input id="fxReportFrom" type="date" value="'+esc(st.from||'')+'"></label>'+
       '<label>Tanggal Sampai<input id="fxReportTo" type="date" value="'+esc(st.to||'')+'"></label>'+
       (showCustomer?'<label>Pelanggan<select id="fxReportCustomer"><option value="">Semua Pelanggan</option>'+customerNames.map(v=>'<option value="'+esc(v)+'" '+(st.customer===v?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>':'')+
@@ -2378,7 +2384,7 @@ async function financeExpeditionProfitLossPage(){
       (st.view==='RINCIAN_HAK'?'<label>Filter Sopir<select id="fxReportDriver"><option value="">Semua Sopir</option><option value="Nanang" '+(st.driver==='Nanang'?'selected':'')+'>Nanang</option><option value="Arip Indirwan" '+(st.driver==='Arip Indirwan'?'selected':'')+'>Arip Indirwan</option><option value="__OTHER__" '+(st.driver==='__OTHER__'?'selected':'')+'>Sopir Lainnya</option>'+driverNames.filter(n=>!['nanang','arip indirwan'].includes(n.toLowerCase())).map(n=>'<option value="'+esc(n)+'" '+(st.driver===n?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>':'')+
       '<div class="inline-actions"><button type="button" id="fxReportApply">Terapkan</button><button type="button" id="fxReportReset">Reset Filter</button></div>'+
     '</div></section>'+
-    '<section class="panel" id="fxReportCenterPrintArea"><h3>'+esc(views.find(v=>v[0]===st.view)?.[1]||'Laporan Expedisi')+'</h3>'+body+'</section>';
+    '<section class="panel" id="fxReportCenterPrintArea"><h3>'+(isDedicatedRightsMenu?'Rincian Hak Sopir':esc(views.find(v=>v[0]===st.view)?.[1]||'Laporan Expedisi'))+'</h3>'+body+'</section>';
 
   layout(html);if(err)msg(err.message);
   const view=document.getElementById('fxReportView');
@@ -2397,6 +2403,11 @@ async function financeExpeditionProfitLossPage(){
   const reset=document.getElementById('fxReportReset');
   if(reset)reset.onclick=async()=>{window.__fxReportState={view:st.view,from:'',to:'',customer:'',vehicle:'',route:'',status:'',driver:''};await financeExpeditionProfitLossPage();};
   const p=document.getElementById('fxReportCenterPrint');if(p)p.onclick=()=>printFinanceDocument('fxReportCenterPrintArea','Laporan Expedisi - '+(views.find(v=>v[0]===st.view)?.[1]||'Ringkasan'));const fxCenterExcel=document.getElementById('fxReportCenterPrintExcel');if(fxCenterExcel)fxCenterExcel.onclick=()=>exportFinanceDocumentExcel('fxReportCenterPrintArea','Laporan Expedisi - '+(views.find(v=>v[0]===st.view)?.[1]||'Ringkasan'));
+}
+
+async function financeExpeditionDriverRightsPage(){
+  window.__fxReportState={...(window.__fxReportState||{}),view:'RINCIAN_HAK'};
+  return financeExpeditionProfitLossPage();
 }
 
 async function financeExpeditionBopPage(){

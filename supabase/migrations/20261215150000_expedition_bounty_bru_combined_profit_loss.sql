@@ -54,7 +54,7 @@ as $$
     from public.finance_expedition_driver_payouts p
   ),
   bounty_receivable as (
-    select coalesce(sum(gross.total-coalesce(pay.settled,0)),0)::numeric amount
+    select coalesce(sum(greatest(0,gross.total-coalesce(pay.settled,0))),0)::numeric amount
     from (
       select i.id,coalesce(sum(t.trip_price+t.additional-t.deduction),0)::numeric total
       from public.finance_expedition_invoices i

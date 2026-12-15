@@ -27,9 +27,9 @@ test('Aturan Nanang dan Arip tidak dicampur dengan aturan sopir lain yang belum 
 
 test('Penerimaan Bounty menampilkan pajak otomatis dan laporan penerimaan memisahkan kas dengan pajak',()=>{
   assert.match(source,/fxPaymentTaxPreview/);
-  assert.match(source,/Pajak Dipotong \(otomatis\)/);
+  assert.match(source,/Potongan Pajak \(otomatis\)/);
   assert.match(source,/tax_deduction\|\|0/);
-  assert.match(source,/Total Pajak Dipotong/);
+  assert.match(source,/Total Potongan Pajak/);
 });
 
 test('Rincian Hak per SJ menampilkan status pembayaran pada tingkat INV',()=>{

@@ -82,7 +82,7 @@ test('Rincian Hak juga memasukkan setiap SJ dari INV BRU dengan sumber data dan 
 });
 
 test('Baris SJ Bounty diberi sumber BOUNTY agar sopir seperti Nanang muncul pada pilihan INV',()=>{
-  assert.match(source,/hakPerSjRows\.push\(\{source:'BOUNTY',invoice:inv,trip,driver,gross,tax,net,company,driverRight,status,paidOn:payout\?\.paid_on\|\|null\}\)/);
+  assert.match(source,/hakPerSjRows\.push\(\{source:'BOUNTY',invoice:inv,trip,driver,settlementType,gross,tax,net,company,driverRight,status,paidOn:payout\?\.paid_on\|\|null\}\)/);
   assert.match(source,/selectedFlowRows=selectedFlowInvoice\?hakPerSjRows\.filter\(x=>x\.source===selectedFlowInvoice\.source&&x\.invoice\.id===selectedFlowInvoice\.invoice\.id\)/);
 });
 

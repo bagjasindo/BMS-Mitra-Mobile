@@ -2214,7 +2214,7 @@ async function financeExpeditionProfitLossPage(){
       const company=isNanang?100000:isArip?(isPaid?net:null):null;
       const driverRight=isNanang?(isPaid?Math.max(0,net-100000):null):isArip?0:null;
       const status=!isPaid?'MENUNGGU PEMBAYARAN':isNanang?(net+0.0001<100000?'KAS BERSIH KURANG DARI POTONGAN RP100.000':payout?'DIBAYAR':'BELUM DIBAYAR'):isArip?'PENDAPATAN PERUSAHAAN':'ATURAN HAK BELUM DITETAPKAN';
-      hakPerSjRows.push({invoice:inv,trip,driver,gross,tax,net,company,driverRight,status,paidOn:payout?.paid_on||null});
+      hakPerSjRows.push({source:'BOUNTY',invoice:inv,trip,driver,gross,tax,net,company,driverRight,status,paidOn:payout?.paid_on||null});
     }
   }
   // BRU ditampilkan pada rincian yang sama, tetapi perhitungan dan sumber datanya tetap terpisah dari Bounty.

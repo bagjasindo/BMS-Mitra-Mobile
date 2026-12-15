@@ -3,26 +3,41 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../modules/bms-finance.js'),'utf8');
+const navigation=fs.readFileSync(path.join(__dirname,'../main-2321.js'),'utf8');
+const dispatch=fs.readFileSync(path.join(__dirname,'../modules/bms-admin.js'),'utf8');
 
-test('Laporan Expedisi menyediakan menu Rincian Hak per SJ',()=>{
-  assert.match(source,/\['RINCIAN_HAK','Rincian Hak per SJ'\]/);
-  assert.match(source,/st\.view==='RINCIAN_HAK'/);
-  assert.match(source,/No\. SJ/);
-  assert.match(source,/Filter Sopir/);
+test('Rincian Hak Sopir memiliki menu Keuangan tersendiri dan membuka halaman khusus',()=>{
+  assert.match(navigation,/rincian_hak_sopir:'Rincian Hak Sopir'/);
+  assert.match(navigation,/subgroup\('Expedisi',expeditionItems\)/);
+  assert.match(dispatch,/tab==='rincian_hak_sopir'\)return financeExpeditionDriverRightsPage\(\)/);
+  assert.match(source,/async function financeExpeditionDriverRightsPage\(\)/);
 });
 
-test('Rincian Hak hanya menghitung INV PAID dan mengalokasikan pajak/kas secara proporsional',()=>{
-  assert.match(source,/if\(!inv\|\|inv\.status!=='PAID'\)continue/);
+test('Rincian Hak menampilkan INV Bounty yang sudah dibuat, termasuk belum lunas',()=>{
+  assert.match(source,/for\(const inv of reportInvoices\.filter\(x=>x\.status!=='VOID'\)\)/);
+  assert.doesNotMatch(source,/if\(!inv\|\|inv\.status!=='PAID'\)continue/);
+  assert.match(source,/MENUNGGU PEMBAYARAN/);
+  assert.match(source,/Menunggu INV dibayar/);
+});
+
+test('Pajak dan kas bersih dibagi proporsional setelah INV dibayar',()=>{
   assert.match(source,/const ratio=gross\/invoiceGross/);
-  assert.match(source,/const tax=gross>0\?invoiceTax\*ratio:0/);
-  assert.match(source,/const net=gross>0\?invoiceCash\*ratio:0/);
+  assert.match(source,/const tax=isPaid&&gross>0\?invoiceTax\*ratio:null/);
+  assert.match(source,/const net=isPaid&&gross>0\?invoiceCash\*ratio:null/);
 });
 
 test('Aturan Nanang dan Arip tidak dicampur dengan aturan sopir lain yang belum ditetapkan',()=>{
-  assert.match(source,/isNanang\?100000:isArip\?net:null/);
-  assert.match(source,/driverRight:isNanang\?Math\.max\(0,net-100000\):isArip\?0:null/);
+  assert.match(source,/const company=isNanang\?100000:isArip\?\(isPaid\?net:null\):null/);
+  assert.match(source,/const driverRight=isNanang\?\(isPaid\?Math\.max\(0,net-100000\):null\):isArip\?0:null/);
   assert.match(source,/KAS BERSIH KURANG DARI POTONGAN RP100\.000/);
   assert.match(source,/ATURAN HAK BELUM DITETAPKAN/);
+});
+
+test('Rincian Hak per SJ menampilkan potongan pajak, hak perusahaan, hak sopir, dan status',()=>{
+  assert.match(source,/Pajak Dipotong/);
+  assert.match(source,/Hak Perusahaan/);
+  assert.match(source,/Harus Dibayar ke Sopir/);
+  assert.match(source,/DIBAYAR/);
 });
 
 test('Penerimaan Bounty menampilkan pajak otomatis dan laporan penerimaan memisahkan kas dengan pajak',()=>{
@@ -30,9 +45,4 @@ test('Penerimaan Bounty menampilkan pajak otomatis dan laporan penerimaan memisa
   assert.match(source,/Potongan Pajak \(otomatis\)/);
   assert.match(source,/tax_deduction\|\|0/);
   assert.match(source,/Total Pajak Dipotong/);
-});
-
-test('Rincian Hak per SJ menampilkan status pembayaran pada tingkat INV',()=>{
-  assert.match(source,/DIBAYAR BERSAMA INV/);
-  assert.match(source,/Harus Dibayar ke Sopir/);
 });

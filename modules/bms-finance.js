@@ -2139,7 +2139,7 @@ async function financeExpeditionProfitLossPage(){
   };
   const bruInvoiceMatches=inv=>{
     if(!inv||!inDate(inv.invoice_date))return false;
-    if(st.status&&inv.status!==st.status)return false;
+    if(st.status){const statusMatch=st.status==='ISSUED'?inv.status==='TERBIT':st.status==='PAID'?inv.status==='LUNAS':false;if(!statusMatch)return false;}
     if(st.customer&&st.customer!=='BRU Majalengka')return false;
     const ts=bruTripIdsForInvoice(inv.id).map(bruTripById).filter(Boolean);
     if(st.vehicle&&!ts.some(t=>String(t.vehicle_number||'')===st.vehicle))return false;

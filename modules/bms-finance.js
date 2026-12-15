@@ -2406,7 +2406,7 @@ async function financeExpeditionProfitLossPage(){
 }
 
 async function financeExpeditionDriverRightsPage(){
-  window.__fxReportState={...(window.__fxReportState||{}),view:'RINCIAN_HAK'};
+  window.__fxReportState={...(window.__fxReportState||{}),view:'RINCIAN_HAK',status:''};
   return financeExpeditionProfitLossPage();
 }
 

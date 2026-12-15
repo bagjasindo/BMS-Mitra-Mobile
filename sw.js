@@ -1,5 +1,5 @@
 const CACHE_PREFIX='bms-pwa-shell-';
-const CACHE_NAME=CACHE_PREFIX+'v2430-invoice-pdf-contrast';
+const CACHE_NAME=CACHE_PREFIX+'v2431-invoice-pdf-original-look';
 const SHELL=[
   './',
   './index.html',

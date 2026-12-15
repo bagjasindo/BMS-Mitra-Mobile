@@ -643,7 +643,7 @@ function appNav(){
         'finance_mandiri_hutang','finance_mandiri_pembayaran'
       ].filter(canViewTab);
       const expeditionItems=[
-        'expedisi_bru_kas_jalan','expedisi_pembayaran','bop_expedisi','perawatan_expedisi'
+        'expedisi_bru_kas_jalan','expedisi_pembayaran','bop_expedisi','perawatan_expedisi','rincian_hak_sopir'
       ].filter(canViewTab);
       const reportItems=[
         'arus_kas','laba_rugi_kandang','finance_mandiri_laporan',

@@ -6,14 +6,15 @@ const source=fs.readFileSync(path.join(__dirname,'../modules/bms-finance.js'),'u
 const navigation=fs.readFileSync(path.join(__dirname,'../main-2321.js'),'utf8');
 const dispatch=fs.readFileSync(path.join(__dirname,'../modules/bms-admin.js'),'utf8');
 
-test('Invoice PDF uses high-contrast table text, borders and print colors',()=>{
-  assert.match(source,/print-color-adjust:exact!important/);
-  assert.match(source,/border:1px solid #64748b;padding:6px 4px/);
-  assert.match(source,/background:#174f73!important;background-color:#174f73!important;color:#fff!important/);
-  assert.match(source,/const rowBg=idx%2===0\?'#f7fafd':'#dcebf7'/);
-  assert.match(source,/bgcolor=/);
-  assert.match(source,/text-align:left!important/);
-  assert.match(source,/vertical-align:top;text-align:left!important;text-align-last:left!important/);
+test('Invoice PDF restores original table colors and keeps left alignment and print colors',()=>{
+  assert.ok(source.includes('print-color-adjust:exact!important'));
+  assert.ok(source.includes('background:#2f86bd!important;background-color:#2f86bd!important;color:#fff!important'));
+  assert.ok(source.includes('background:#f7f7f7!important'));
+  assert.ok(source.includes('background:#fff!important'));
+  assert.ok(source.includes('border-bottom:1px solid #ddd'));
+  assert.doesNotMatch(source,/#174f73|#dcebf7|#f7fafd|bgcolor=/);
+  assert.ok(source.includes('text-align:left!important'));
+  assert.ok(source.includes('vertical-align:top;text-align:left!important;text-align-last:left!important'));
 });
 
 

@@ -1,5 +1,5 @@
 const CACHE_PREFIX='bms-pwa-shell-';
-const CACHE_NAME=CACHE_PREFIX+'v2430-invoice-pdf-contrast';
+const CACHE_NAME=CACHE_PREFIX+'v2431-invoice-pdf-original-colors';
 const SHELL=[
   './',
   './index.html',
@@ -13,7 +13,7 @@ const SHELL=[
   './main-2321.js?v=2430-invoice-pdf-contrast',
   './modules/bms-master-logistics.js?v=2409-optional-shipping-sj',
   './modules/bms-production.js?v=2409-optional-shipping-sj',
-  './modules/bms-finance.js?v=2430-invoice-pdf-contrast',
+  './modules/bms-finance.js?v=2431-invoice-pdf-original-colors',
   './modules/bms-expedition-bru.js?v=5-bru-cash-advance',
   './modules/bms-inventory.js?v=2389-master-search',
   './modules/bms-performance.js?v=2394-admin-performance',

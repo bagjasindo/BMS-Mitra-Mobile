@@ -2400,14 +2400,17 @@ async function financeExpeditionProfitLossPage(){
 }
 
 async function financeExpeditionBopPage(){
-  const [br,tr,dr,vr,rr]=await Promise.all([
+  const [br,tr,dr,vr,rr,btr]=await Promise.all([
     db.from('finance_expedition_bop').select('*').order('incurred_on',{ascending:false}).order('created_at',{ascending:false}),
     db.from('finance_expedition_trips').select('id,trip_date,mts_sj,driver,vehicle,zone,destination,reference').order('trip_date',{ascending:false}).order('created_at',{ascending:false}),
     db.from('expedition_drivers').select('id,code,name').eq('active',true).order('name',{ascending:true}),
     db.from('expedition_vehicles').select('id,plate_number,vehicle_type').eq('active',true).order('plate_number',{ascending:true}),
-    db.from('expedition_routes').select('id,code,route_name').eq('active',true).order('route_name',{ascending:true})
+    db.from('expedition_routes').select('id,code,route_name').eq('active',true).order('route_name',{ascending:true}),
+    db.from('expedisi_bru_trips').select('id,sj_number,trip_date,driver_name,vehicle_number,area_name_snapshot').order('trip_date',{ascending:false})
   ]);
-  const rows=br.data||[],trips=tr.data||[],drivers=dr.data||[],vehicles=vr.data||[],routes=rr.data||[],err=[br,tr,dr,vr,rr].find(x=>x.error)?.error;
+  const rows=br.data||[],trips=tr.data||[],drivers=dr.data||[],vehicles=vr.data||[],routes=rr.data||[],bruTrips=btr.data||[],err=[br,tr,dr,vr,rr,btr].find(x=>x.error)?.error;
+  const bruTripById=id=>bruTrips.find(x=>x.id===id);
+  const bruBopRows=rows.filter(x=>x.bru_trip_id||String(x.reference||'').startsWith('BRU-KAS-JALAN:'));
   const autoRows=rows.filter(x=>x.reference==='AUTO_TRIP');
   const autoTotalFor=id=>autoRows.filter(x=>x.trip_id===id).reduce((n,x)=>n+prodNum(x.amount),0);
   const isHistorical=t=>String(t.reference||'').startsWith('HIST-BRU-')||String(t.zone||'').trim().toUpperCase()==='HISTORIS BRU';
@@ -2456,6 +2459,11 @@ async function financeExpeditionBopPage(){
           '<td><button type="button" data-select-exp-bop="'+esc(t.id)+'">'+(done?'Koreksi':'Isi BOP')+'</button></td></tr>';
       }).join('')+
     '</tbody></table></div>'+(visibleTrips.length?'':'<p class="muted">'+(bopFilter==='BELUM'&&countPending===0?'Semua trip sudah masuk BOP. Tidak ada trip yang menunggu input.':'Tidak ada trip pada filter ini.')+'</p>')+'</section>';
+
+  html+='<section class="panel"><h3>Biaya Aktual BRU · Dari Pertanggungjawaban Kas Jalan</h3><p class="muted">Rincian biaya BRU yang disahkan melalui Kas Jalan tampil di sini sebagai BOP aktual. Input dan koreksi uang muka tetap dilakukan di menu Kas Jalan BRU; baris realisasi tidak diinput ulang agar tidak terjadi biaya ganda.</p>'+
+    (bruBopRows.length?'<div class="tablewrap"><table id="fxBopBruHistoryTable"><thead><tr><th>Tanggal</th><th>No. SJ</th><th>Wilayah</th><th>Sopir / Kendaraan</th><th>Kategori</th><th>Nominal Biaya Aktual</th><th>Referensi</th><th>Catatan</th></tr></thead><tbody>'+
+      bruBopRows.map(x=>{const t=bruTripById(x.bru_trip_id);return '<tr><td>'+prodDateId(x.incurred_on)+'</td><td>'+esc(t?.sj_number||'-')+'</td><td>'+esc(x.route||t?.area_name_snapshot||'-')+'</td><td>'+esc((x.driver||t?.driver_name||'-')+' · '+(x.vehicle||t?.vehicle_number||'-'))+'</td><td>'+esc(String(x.category||'').replace(/^BRU · /,''))+'</td><td>Rp '+prodFmt(x.amount,0)+'</td><td>'+esc(x.reference||'-')+'</td><td>'+esc(financeOriginalNoteDisplay(x.notes))+'</td></tr>';}).join('')+
+      '</tbody></table></div><div class="rhpp-summary-cards"><div class="rhpp-summary-card"><span>Total Biaya Aktual BRU</span><strong>Rp '+prodFmt(bruBopRows.reduce((n,x)=>n+prodNum(x.amount),0),0)+'</strong></div><div class="rhpp-summary-card"><span>Jumlah Rincian</span><strong>'+bruBopRows.length+'</strong></div></div>':'<p class="muted">Belum ada realisasi biaya BRU dari Kas Jalan.</p>')+'</section>';
 
   layout(html);bindNumberInputs();if(err)msg(err.message);
   bindTableExportActions({tableId:'fxBopHistoryTable',printId:'fxBopHistoryPrint',pdfId:'fxBopHistoryPdf',excelId:'fxBopHistoryExcel',title:'BOP Expedisi',filename:'BOP_Expedisi',filterText:'Status '+bopFilter,dropLast:true});

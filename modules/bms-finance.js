@@ -2083,7 +2083,7 @@ async function financeExpeditionMaintenancePage(){
 }
 
 async function financeExpeditionProfitLossPage(){
-  const [tr,ir,iir,pr,sr,br,mr,cr,dpr,dsr]=await Promise.all([
+  const [tr,ir,iir,pr,sr,br,mr,cr,dpr,dsr,bir,biir,bpr,btr]=await Promise.all([
     db.from('finance_expedition_trips').select('*').order('trip_date',{ascending:false}).order('created_at',{ascending:false}),
     db.from('finance_expedition_invoices').select('*').order('invoice_date',{ascending:false}).order('created_at',{ascending:false}),
     db.from('finance_expedition_invoice_items').select('invoice_id,trip_id'),
@@ -2093,10 +2093,15 @@ async function financeExpeditionProfitLossPage(){
     db.from('finance_expedition_maintenance').select('*').order('incurred_on',{ascending:false}).order('created_at',{ascending:false}),
     db.from('expedition_customers').select('id,code,name,active').order('name',{ascending:true}),
     db.from('finance_expedition_driver_payouts').select('*').order('paid_on',{ascending:false}),
-    db.rpc('finance_expedition_driver_invoice_shares_v1')
+    db.rpc('finance_expedition_driver_invoice_shares_v1'),
+    db.from('expedisi_bru_invoices').select('*').order('invoice_date',{ascending:false}).order('created_at',{ascending:false}),
+    db.from('expedisi_bru_invoice_items').select('invoice_id,trip_id'),
+    db.from('expedisi_bru_payments').select('*').order('paid_on',{ascending:false}).order('created_at',{ascending:false}),
+    db.from('expedisi_bru_trips').select('*').order('trip_date',{ascending:false}).order('created_at',{ascending:false})
   ]);
   const trips=tr.data||[],invoices=ir.data||[],links=iir.data||[],payments=pr.data||[],summaries=sr.data||[],bops=br.data||[],maintenance=mr.data||[],customers=cr.data||[],driverPayouts=dpr.data||[],driverShares=dsr.data||[];
-  const err=[tr,ir,iir,pr,sr,br,mr,cr,dpr,dsr].find(x=>x.error)?.error;
+  const bruInvoices=bir.data||[],bruLinks=biir.data||[],bruPayments=bpr.data||[],bruTrips=btr.data||[];
+  const err=[tr,ir,iir,pr,sr,br,mr,cr,dpr,dsr,bir,biir,bpr,btr].find(x=>x.error)?.error;
 
   window.__fxReportState=window.__fxReportState||{view:'RINGKASAN',from:'',to:'',customer:'',vehicle:'',route:'',status:'',driver:''};
   const st=window.__fxReportState;
@@ -2105,9 +2110,13 @@ async function financeExpeditionProfitLossPage(){
     ['BOP','Kas Jalan / BOP'],['PERAWATAN','Servis / Perawatan'],['HAK_SOPIR','Hak Sopir'],['RINCIAN_HAK','Rincian Hak per SJ'],['BUKU_BESAR','Buku Besar'],['LABA_RUGI','Laba / Rugi']
   ];
   const tripById=id=>trips.find(x=>x.id===id);
+  const bruTripById=id=>bruTrips.find(x=>x.id===id);
   const invoiceById=id=>invoices.find(x=>x.id===id);
+  const bruInvoiceById=id=>bruInvoices.find(x=>x.id===id);
   const summaryById=id=>summaries.find(x=>x.invoice_id===id);
   const invoiceIdsForTrip=id=>links.filter(x=>x.trip_id===id).map(x=>x.invoice_id);
+  const bruInvoiceIdsForTrip=id=>bruLinks.filter(x=>x.trip_id===id).map(x=>x.invoice_id);
+  const bruTripIdsForInvoice=id=>bruLinks.filter(x=>x.invoice_id===id).map(x=>x.trip_id);
   const customerForTrip=id=>{
     const iid=invoiceIdsForTrip(id)[0],inv=invoiceById(iid);
     return inv?.customer_name||'';
@@ -2127,8 +2136,18 @@ async function financeExpeditionProfitLossPage(){
     if(st.route&&!ts.some(t=>String(t.zone||'')===st.route))return false;
     return true;
   };
+  const bruInvoiceMatches=inv=>{
+    if(!inv||!inDate(inv.invoice_date))return false;
+    if(st.status&&inv.status!==st.status)return false;
+    if(st.customer&&st.customer!=='BRU Majalengka')return false;
+    const ts=bruTripIdsForInvoice(inv.id).map(bruTripById).filter(Boolean);
+    if(st.vehicle&&!ts.some(t=>String(t.vehicle_number||'')===st.vehicle))return false;
+    if(st.route&&!ts.some(t=>String(t.area_name_snapshot||'')===st.route))return false;
+    return true;
+  };
 
   const reportInvoices=invoices.filter(invoiceMatches);
+  const reportBruInvoices=bruInvoices.filter(bruInvoiceMatches);
   const reportPayments=payments.filter(p=>{
     const inv=invoiceById(p.invoice_id); if(!inv||!inDate(p.paid_on))return false;
     if(st.customer&&inv.customer_name!==st.customer)return false;
@@ -2138,13 +2157,21 @@ async function financeExpeditionProfitLossPage(){
     if(st.route&&!ts.some(t=>String(t.zone||'')===st.route))return false;
     return true;
   });
+  const reportBruPayments=bruPayments.filter(p=>inDate(p.paid_on)&&bruInvoiceMatches(bruInvoiceById(p.invoice_id)));
+  const allReportPayments=[
+    ...reportPayments.map(p=>({...p,source:'BOUNTY',invoice:invoiceById(p.invoice_id)})),
+    ...reportBruPayments.map(p=>({...p,source:'BRU',invoice:bruInvoiceById(p.invoice_id)}))
+  ];
   const reportBops=bops.filter(x=>{
     if(!inDate(x.incurred_on))return false;
-    const t=tripById(x.trip_id);
-    if(st.vehicle&&String(x.vehicle||t?.vehicle||'')!==st.vehicle)return false;
-    if(st.route&&String(x.route||t?.zone||'')!==st.route)return false;
-    if(st.customer&&t&&customerForTrip(t.id)!==st.customer)return false;
-    if(st.customer&&!t)return false;
+    const t=tripById(x.trip_id),bt=bruTripById(x.bru_trip_id);
+    if(st.vehicle&&String(x.vehicle||t?.vehicle||bt?.vehicle_number||'')!==st.vehicle)return false;
+    if(st.route&&String(x.route||t?.zone||bt?.area_name_snapshot||'')!==st.route)return false;
+    if(st.customer){
+      if(t&&customerForTrip(t.id)!==st.customer)return false;
+      if(bt&&st.customer!=='BRU Majalengka')return false;
+      if(!t&&!bt)return false;
+    }
     return true;
   });
   const reportMaint=maintenance.filter(x=>{
@@ -2192,17 +2219,25 @@ async function financeExpeditionProfitLossPage(){
   for(const inv of reportInvoices){
     for(const l of links.filter(x=>x.invoice_id===inv.id)){
       const t=tripById(l.trip_id); if(!t)continue;
-      revenueRows.push({invoice:inv,trip:t,amount:prodNum(t.trip_price)+prodNum(t.additional)-prodNum(t.deduction)});
+      revenueRows.push({source:'BOUNTY',invoice:inv,trip:t,amount:prodNum(t.trip_price)+prodNum(t.additional)-prodNum(t.deduction)});
+    }
+  }
+  for(const inv of reportBruInvoices){
+    for(const l of bruLinks.filter(x=>x.invoice_id===inv.id)){
+      const t=bruTripById(l.trip_id);if(!t)continue;
+      revenueRows.push({source:'BRU',invoice:inv,trip:t,amount:prodNum(l.amount||t.tariff_amount_snapshot)});
     }
   }
   const revenueTotal=revenueRows.reduce((n,x)=>n+x.amount,0);
-  const cashTotal=reportPayments.reduce((n,x)=>n+prodNum(x.amount),0);
-  const taxTotal=reportPayments.reduce((n,x)=>n+prodNum(x.tax_deduction),0);
+  const cashTotal=allReportPayments.reduce((n,x)=>n+prodNum(x.amount),0);
+  const taxTotal=allReportPayments.reduce((n,x)=>n+prodNum(x.tax_deduction),0);
   const bopTotal=reportBops.reduce((n,x)=>n+prodNum(x.amount),0);
   const maintenanceTotal=reportMaint.reduce((n,x)=>n+prodNum(x.amount),0);
   const driverPayoutTotal=reportPayouts.reduce((n,x)=>n+prodNum(x.payout_amount),0);
   const driverPayoutDueTotal=reportDriverShares.reduce((n,x)=>n+prodNum(x.driver_payout),0);
-  const receivableTotal=reportInvoices.reduce((n,i)=>n+prodNum(summaryById(i.id)?.receivable||0),0);
+  const bountyReceivable=reportInvoices.reduce((n,i)=>n+prodNum(summaryById(i.id)?.receivable||0),0);
+  const bruReceivable=reportBruInvoices.reduce((n,i)=>n+Math.max(0,prodNum(i.total_amount)-bruPayments.filter(p=>p.invoice_id===i.id).reduce((v,p)=>v+prodNum(p.amount)+prodNum(p.tax_deduction),0)),0);
+  const receivableTotal=bountyReceivable+bruReceivable;
   const operationalProfit=revenueTotal-taxTotal-bopTotal;
   const netProfit=operationalProfit-maintenanceTotal-driverPayoutDueTotal;
 

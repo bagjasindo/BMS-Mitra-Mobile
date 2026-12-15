@@ -2188,7 +2188,7 @@ async function financeExpeditionProfitLossPage(){
     return true;
   });
   const reportDriverShares=driverShares.filter(x=>invoiceMatches(invoiceById(x.invoice_id)));
-  const driverNames=[...new Set(trips.map(t=>String(t.driver||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
+  const driverNames=[...new Set(trips.map(t=>String(t.driver||'').trim()).filter(Boolean).concat(bruTrips.map(t=>String(t.driver_name||'').trim()).filter(Boolean)))].sort((a,b)=>a.localeCompare(b,'id'));
   const hakPerSjRows=[];
   // Tampilkan seluruh INV Bounty yang sudah dibuat; pajak/kas aktual menunggu penerimaan.
   for(const inv of reportInvoices.filter(x=>x.status!=='VOID')){
@@ -2215,6 +2215,30 @@ async function financeExpeditionProfitLossPage(){
       const driverRight=isNanang?(isPaid?Math.max(0,net-100000):null):isArip?0:null;
       const status=!isPaid?'MENUNGGU PEMBAYARAN':isNanang?(net+0.0001<100000?'KAS BERSIH KURANG DARI POTONGAN RP100.000':payout?'DIBAYAR':'BELUM DIBAYAR'):isArip?'PENDAPATAN PERUSAHAAN':'ATURAN HAK BELUM DITETAPKAN';
       hakPerSjRows.push({invoice:inv,trip,driver,gross,tax,net,company,driverRight,status,paidOn:payout?.paid_on||null});
+    }
+  }
+  // BRU ditampilkan pada rincian yang sama, tetapi perhitungan dan sumber datanya tetap terpisah dari Bounty.
+  for(const inv of reportBruInvoices.filter(x=>!['VOID','BATAL'].includes(String(x.status||'').toUpperCase()))){
+    const invoiceTrips=bruTripIdsForInvoice(inv.id).map(bruTripById).filter(Boolean);
+    const invoiceLinks=bruLinks.filter(x=>x.invoice_id===inv.id);
+    const invoicePayments=bruPayments.filter(p=>p.invoice_id===inv.id);
+    const isPaid=String(inv.status||'').toUpperCase()==='LUNAS';
+    const invoiceTax=invoicePayments.reduce((n,p)=>n+prodNum(p.tax_deduction),0);
+    const invoiceCash=invoicePayments.reduce((n,p)=>n+prodNum(p.amount),0);
+    const tripGrossTotal=invoiceLinks.reduce((n,l)=>n+prodNum(l.amount||bruTripById(l.trip_id)?.tariff_amount_snapshot),0);
+    const invoiceGross=prodNum(inv.total_amount||tripGrossTotal);
+    if(invoiceGross<=0)continue;
+    for(const trip of invoiceTrips){
+      const driver=String(trip.driver_name||'').trim();
+      if(!driver)continue;
+      const link=invoiceLinks.find(x=>x.trip_id===trip.id);
+      const gross=prodNum(link?.amount||trip.tariff_amount_snapshot);
+      const ratio=gross/invoiceGross;
+      const tax=isPaid&&gross>0?invoiceTax*ratio:null;
+      const net=isPaid&&gross>0?invoiceCash*ratio:null;
+      // Aturan pembagian hak BRU belum ditetapkan; jangan memakai aturan Bounty secara otomatis.
+      const status=!isPaid?'MENUNGGU PEMBAYARAN':'ATURAN HAK BRU BELUM DITETAPKAN';
+      hakPerSjRows.push({source:'BRU',invoice:inv,trip,driver,gross,tax,net,company:null,driverRight:null,status,paidOn:null});
     }
   }
   const reportHakPerSj=hakPerSjRows.filter(x=>!st.driver||(st.driver==='__OTHER__'? !['nanang','arip indirwan'].includes(x.driver.toLowerCase()):x.driver===st.driver));
@@ -2317,13 +2341,13 @@ async function financeExpeditionProfitLossPage(){
   }else if(st.view==='RINCIAN_HAK'){
     const totalGross=reportHakPerSj.reduce((n,x)=>n+x.gross,0),totalTax=reportHakPerSj.reduce((n,x)=>n+x.tax,0),totalNet=reportHakPerSj.reduce((n,x)=>n+x.net,0);
     const totalCompany=reportHakPerSj.reduce((n,x)=>n+(x.company??0),0),totalDriver=reportHakPerSj.reduce((n,x)=>n+(x.driverRight??0),0);
-    body='<p class="muted">Satu baris untuk setiap SJ pada INV Bounty yang sudah dibuat. Untuk INV belum dibayar, pajak dan kas bersih menunggu pencatatan penerimaan. Setelah lunas, keduanya dibagi proporsional berdasarkan nilai bruto SJ. Kolom "Harus Dibayar ke Sopir" adalah kewajiban perusahaan kepada sopir.</p>'+
+    body='<p class="muted">Satu baris untuk setiap SJ dari INV Bounty dan BRU. Pajak dan kas bersih dialokasikan proporsional berdasarkan bruto SJ setelah INV lunas. Aturan hak Bounty dan BRU tidak dicampur; hak BRU ditandai belum ditetapkan sampai aturan pembagiannya disahkan.</p>'+
       '<div class="rhpp-summary-cards"><div class="rhpp-summary-card"><span>Jumlah SJ</span><strong>'+reportHakPerSj.length+'</strong></div><div class="rhpp-summary-card"><span>Total Bruto SJ</span><strong>Rp '+prodFmt(totalGross,0)+'</strong></div><div class="rhpp-summary-card"><span>Total Pajak Dipotong</span><strong>Rp '+prodFmt(totalTax,0)+'</strong></div><div class="rhpp-summary-card"><span>Total Kas Bersih Diterima</span><strong>Rp '+prodFmt(totalNet,0)+'</strong></div><div class="rhpp-summary-card"><span>Total Hak Perusahaan</span><strong>Rp '+prodFmt(totalCompany,0)+'</strong></div><div class="rhpp-summary-card rhpp-summary-value"><span>Total Harus Dibayar ke Sopir</span><strong>Rp '+prodFmt(totalDriver,0)+'</strong></div></div>'+
-      '<div class="tablewrap"><table><thead><tr><th>Tgl INV</th><th>INV</th><th>No. SJ</th><th>Tgl SJ</th><th>Pelanggan</th><th>Sopir</th><th>Kendaraan</th><th>Area/Rute</th><th>Bruto SJ</th><th>Pajak Dipotong</th><th>Kas Bersih Diterima</th><th>Hak Perusahaan</th><th>Harus Dibayar ke Sopir</th><th>Status Pembayaran</th></tr></thead><tbody>'+
-      reportHakPerSj.map(x=>'<tr><td>'+prodDateId(x.invoice.invoice_date)+'</td><td>'+esc(x.invoice.invoice_number)+'</td><td>'+esc(x.trip.mts_sj||'-')+'</td><td>'+prodDateId(x.trip.trip_date)+'</td><td>'+esc(x.invoice.customer_name||'-')+'</td><td>'+esc(x.driver)+'</td><td>'+esc(x.trip.vehicle||'-')+'</td><td>'+esc(x.trip.zone||'-')+'</td><td>Rp '+prodFmt(x.gross,0)+'</td><td>'+(x.tax===null?'<span class="muted">Menunggu INV dibayar</span>':'Rp '+prodFmt(x.tax,0))+'</td><td>'+(x.net===null?'<span class="muted">Menunggu INV dibayar</span>':'Rp '+prodFmt(x.net,0))+'</td><td>'+(x.company===null?'<span class="muted">Belum dapat dihitung</span>':'Rp '+prodFmt(x.company,0))+'</td><td>'+(x.driverRight===null?'<span class="muted">Menunggu pembayaran</span>':'<strong>Rp '+prodFmt(x.driverRight,0)+'</strong>')+'</td><td>'+esc(x.status)+(x.paidOn?' · '+prodDateId(x.paidOn):'')+'</td></tr>').join('')+
+      '<div class="tablewrap"><table><thead><tr><th>Sumber</th><th>Tgl INV</th><th>INV</th><th>No. SJ</th><th>Tgl SJ</th><th>Pelanggan</th><th>Sopir</th><th>Kendaraan</th><th>Area/Rute</th><th>Bruto SJ</th><th>Pajak Dipotong</th><th>Kas Bersih Diterima</th><th>Hak Perusahaan</th><th>Harus Dibayar ke Sopir</th><th>Status Pembayaran</th></tr></thead><tbody>'+
+      reportHakPerSj.map(x=>{const isBru=x.source==='BRU';return '<tr><td>'+x.source+'</td><td>'+prodDateId(x.invoice.invoice_date)+'</td><td>'+esc(x.invoice.invoice_number||'-')+'</td><td>'+esc(isBru?(x.trip.sj_number||'-'):(x.trip.mts_sj||'-'))+'</td><td>'+prodDateId(x.trip.trip_date)+'</td><td>'+esc(isBru?'BRU Majalengka':(x.invoice.customer_name||'-'))+'</td><td>'+esc(x.driver)+'</td><td>'+esc(isBru?(x.trip.vehicle_number||'-'):(x.trip.vehicle||'-'))+'</td><td>'+esc(isBru?(x.trip.area_name_snapshot||'-'):(x.trip.zone||'-'))+'</td><td>Rp '+prodFmt(x.gross,0)+'</td><td>'+(x.tax===null?'<span class="muted">Menunggu INV dibayar</span>':'Rp '+prodFmt(x.tax,0))+'</td><td>'+(x.net===null?'<span class="muted">Menunggu INV dibayar</span>':'Rp '+prodFmt(x.net,0))+'</td><td>'+(x.company===null?'<span class="muted">Belum ditetapkan</span>':'Rp '+prodFmt(x.company,0))+'</td><td>'+(x.driverRight===null?'<span class="muted">Belum ditetapkan</span>':'<strong>Rp '+prodFmt(x.driverRight,0)+'</strong>')+'</td><td>'+esc(x.status)+(x.paidOn?' · '+prodDateId(x.paidOn):'')+'</td></tr>';}).join('')+
       '</tbody><tfoot><tr><th colspan="8">TOTAL BARIS TERHITUNG</th><th>Rp '+prodFmt(totalGross,0)+'</th><th>Rp '+prodFmt(totalTax,0)+'</th><th>Rp '+prodFmt(totalNet,0)+'</th><th>Rp '+prodFmt(totalCompany,0)+'</th><th>Rp '+prodFmt(totalDriver,0)+'</th><th></th></tr></tfoot></table></div>'+
       (reportHakPerSj.length?'':'<p class="muted">Belum ada SJ pada INV Bounty yang sudah dibuat dan memenuhi filter ini.</p>')+
-      '<p class="muted">Nanang: harus dibayar = kas bersih proporsional dikurangi Rp100.000 per SJ; Rp100.000 per SJ menjadi hak perusahaan. Arip Indirwan: kas bersih proporsional menjadi pendapatan perusahaan dan harus dibayar ke sopir Rp0. Sopir lain belum dihitung karena aturan haknya belum ditetapkan.</p>';
+      '<p class="muted">Bounty — Nanang: harus dibayar = kas bersih proporsional dikurangi Rp100.000 per SJ; Rp100.000 per SJ menjadi hak perusahaan. Arip Indirwan: kas bersih proporsional menjadi pendapatan perusahaan dan harus dibayar ke sopir Rp0. BRU ditampilkan terpisah; nilai hak perusahaan dan hak sopir tidak diisi otomatis sebelum aturan BRU ditetapkan.</p>';
   }else if(st.view==='HAK_SOPIR'){
     body='<div class="tablewrap"><table><thead><tr><th>Tanggal INV</th><th>Invoice</th><th>Sopir</th><th>Jumlah SJ</th><th>Bagian Bruto</th><th>Pajak Proporsional</th><th>Bagian Kas Bersih</th><th>Bagian Perusahaan</th><th>Dibayar</th></tr></thead><tbody>'+
       reportDriverShares.map(x=>'<tr><td>'+prodDateId(x.invoice_date)+'</td><td>'+esc(x.invoice_number)+'</td><td>'+esc(x.driver_name)+'</td><td>'+prodFmt(x.sj_count,0)+'</td><td>Rp '+prodFmt(x.gross_share,0)+'</td><td>Rp '+prodFmt(x.tax_share,0)+'</td><td>Rp '+prodFmt(x.net_cash_share,0)+'</td><td>Rp '+prodFmt(x.company_retained,0)+'</td><td>Rp '+prodFmt(x.driver_payout,0)+'</td><td>'+(x.driver_name.toLowerCase()==='nanang'?(x.payout_paid?'DIBAYAR '+prodDateId(x.payout_paid_on):'MENUNGGU PEMBAYARAN'):'PENDAPATAN PERUSAHAAN')+'</td></tr>').join('')+

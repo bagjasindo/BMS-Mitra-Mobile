@@ -10,7 +10,7 @@ test('Invoice PDF uses high-contrast table text, borders and print colors',()=>{
   assert.match(source,/print-color-adjust:exact!important/);
   assert.match(source,/border:1px solid #64748b;color:#111!important/);
   assert.match(source,/background-color:#174f73!important;color:#fff!important/);
-  assert.match(source,/const rowBg=idx%2===0\\?'#f7fafd':'#dcebf7'/);
+  assert.match(source,/const rowBg=idx%2===0\?'#f7fafd':'#dcebf7'/);
   assert.match(source,/bgcolor="\\'+rowBg/);
   assert.match(source,/text-align:left!important/);
 });
@@ -51,8 +51,8 @@ test('Rincian Hak per SJ menampilkan potongan pajak, hak perusahaan, hak sopir, 
 
 test('Penerimaan Bounty menampilkan pajak otomatis dan laporan penerimaan memisahkan kas dengan pajak',()=>{
   assert.match(source,/fxPaymentTaxPreview/);
-  assert.match(source,/Potongan Pajak \(otomatis\)/);
-  assert.match(source,/tax_deduction\|\|0/);
+  assert.match(source,/Potongan Pajak \\(otomatis\\)/);
+  assert.match(source,/tax_deduction\\|\\|0/);
   assert.match(source,/Total Pajak Dipotong/);
 });
 

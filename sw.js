@@ -1,5 +1,5 @@
 const CACHE_PREFIX='bms-pwa-shell-';
-const CACHE_NAME=CACHE_PREFIX+'v2421-bru-cash-advance';
+const CACHE_NAME=CACHE_PREFIX+'v2422-expedition-ledger';
 const SHELL=[
   './',
   './index.html',

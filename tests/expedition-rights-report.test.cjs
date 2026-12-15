@@ -62,6 +62,12 @@ test('Baris SJ Bounty diberi sumber BOUNTY agar sopir seperti Nanang muncul pada
   assert.match(source,/selectedFlowRows=selectedFlowInvoice\?hakPerSjRows\.filter\(x=>x\.source===selectedFlowInvoice\.source&&x\.invoice\.id===selectedFlowInvoice\.invoice\.id\)/);
 });
 
+test('Rincian SJ sopir diurutkan berdasarkan tanggal paling lama ke terbaru dan nomor SJ',()=>{
+  assert.match(source,/const selectedFlowReportRows=selectedFlowDriver\?selectedFlowRows\.filter\(x=>x\.driver===selectedFlowDriver\)\.sort\(\(a,b\)=>/);
+  assert.match(source,/dateA\.localeCompare\(dateB\)/);
+  assert.match(source,/sjA\.localeCompare\(sjB,'id',\{numeric:true,sensitivity:'base'\}\)/);
+});
+
 test('Laporan Per Sopir memakai alur pilih INV, buka rincian, lalu pilih sopir',()=>{
   assert.match(source,/__fxDriverReportFlow/);
   assert.match(source,/fxDriverFlowInvoice/);

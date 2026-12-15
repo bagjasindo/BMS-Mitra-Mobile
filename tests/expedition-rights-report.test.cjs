@@ -46,3 +46,13 @@ test('Penerimaan Bounty menampilkan pajak otomatis dan laporan penerimaan memisa
   assert.match(source,/tax_deduction\|\|0/);
   assert.match(source,/Total Pajak Dipotong/);
 });
+
+test('Rincian Hak juga memasukkan setiap SJ dari INV BRU dengan sumber data dan kolom BRU tersendiri',()=>{
+  assert.match(source,/for\(const inv of reportBruInvoices\.filter/);
+  assert.match(source,/bruTripIdsForInvoice\(inv\.id\)/);
+  assert.match(source,/source:'BRU'/);
+  assert.match(source,/x\.trip\.sj_number/);
+  assert.match(source,/x\.trip\.area_name_snapshot/);
+  assert.match(source,/ATURAN HAK BRU BELUM DITETAPKAN/);
+  assert.match(source,/x\.source==='BRU'/);
+});

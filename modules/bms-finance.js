@@ -2253,7 +2253,14 @@ async function financeExpeditionProfitLossPage(){
   const selectedFlowRows=selectedFlowInvoice?hakPerSjRows.filter(x=>x.source===selectedFlowInvoice.source&&x.invoice.id===selectedFlowInvoice.invoice.id):[];
   const selectedFlowDrivers=[...new Set(selectedFlowRows.map(x=>x.driver))].sort((a,b)=>a.localeCompare(b,'id'));
   const selectedFlowDriver=selectedFlowDrivers.includes(driverFlow.driver)?driverFlow.driver:'';
-  const selectedFlowReportRows=selectedFlowDriver?selectedFlowRows.filter(x=>x.driver===selectedFlowDriver):[];
+  const selectedFlowReportRows=selectedFlowDriver?selectedFlowRows.filter(x=>x.driver===selectedFlowDriver).sort((a,b)=>{
+    const dateA=String(a.trip.trip_date||''),dateB=String(b.trip.trip_date||'');
+    const dateOrder=dateA.localeCompare(dateB);
+    if(dateOrder)return dateOrder;
+    const sjA=String(a.source==='BRU'?(a.trip.sj_number||''):(a.trip.mts_sj||''));
+    const sjB=String(b.source==='BRU'?(b.trip.sj_number||''):(b.trip.mts_sj||''));
+    return sjA.localeCompare(sjB,'id',{numeric:true,sensitivity:'base'});
+  }):[];
   const reportPayouts=driverPayouts.filter(p=>{
     if(!inDate(p.paid_on))return false;
     const inv=invoiceById(p.invoice_id);if(!inv)return false;

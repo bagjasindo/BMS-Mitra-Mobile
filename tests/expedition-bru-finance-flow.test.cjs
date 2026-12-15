@@ -33,3 +33,16 @@ test('Menu BOP Expedisi menampilkan realisasi biaya BRU dari pertanggungjawaban 
   assert.match(finance,/const bruBopRows=rows\.filter/);
   assert.match(finance,/Input dan koreksi uang muka tetap dilakukan di menu Kas Jalan BRU/);
 });
+
+
+test('Pembayaran INV BRU harus satu kali dan langsung lunas termasuk potongan pajak',()=>{
+  assert.match(finance,/Math\.abs\(amount\+tax-max\)>0\.01/);
+  assert.match(finance,/bruPayments\.some\(p=>p\.invoice_id===invoiceId\)/);
+  assert.match(finance,/Simpan Pelunasan BRU/);
+  assert.match(finance,/Pembayaran BRU dicatat satu kali/);
+  const fullPayment=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261215170000_expedisi_bru_full_payment_only.sql'),'utf8');
+  assert.match(fullPayment,/expedisi_bru_validate_full_payment/);
+  assert.match(fullPayment,/Pembayaran bertahap tidak diperbolehkan/);
+  assert.match(fullPayment,/new\.amount\+coalesce\(new\.tax_deduction,0\)/);
+  assert.match(fullPayment,/sum\(amount\+coalesce\(tax_deduction,0\)\)/);
+});

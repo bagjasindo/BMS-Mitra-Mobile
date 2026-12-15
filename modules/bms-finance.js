@@ -2082,11 +2082,11 @@ async function financeExpeditionProfitLossPage(){
   const trips=tr.data||[],invoices=ir.data||[],links=iir.data||[],payments=pr.data||[],summaries=sr.data||[],bops=br.data||[],maintenance=mr.data||[],customers=cr.data||[],driverPayouts=dpr.data||[],driverShares=dsr.data||[];
   const err=[tr,ir,iir,pr,sr,br,mr,cr,dpr,dsr].find(x=>x.error)?.error;
 
-  window.__fxReportState=window.__fxReportState||{view:'RINGKASAN',from:'',to:'',customer:'',vehicle:'',route:'',status:''};
+  window.__fxReportState=window.__fxReportState||{view:'RINGKASAN',from:'',to:'',customer:'',vehicle:'',route:'',status:'',driver:''};
   const st=window.__fxReportState;
   const views=[
     ['RINGKASAN','Ringkasan'],['PENDAPATAN','Pendapatan'],['PENERIMAAN','Penerimaan Kas'],['PIUTANG','Piutang'],
-    ['BOP','Kas Jalan / BOP'],['PERAWATAN','Servis / Perawatan'],['HAK_SOPIR','Hak Sopir'],['BUKU_BESAR','Buku Besar'],['LABA_RUGI','Laba / Rugi']
+    ['BOP','Kas Jalan / BOP'],['PERAWATAN','Servis / Perawatan'],['HAK_SOPIR','Hak Sopir'],['RINCIAN_HAK','Rincian Hak per SJ'],['BUKU_BESAR','Buku Besar'],['LABA_RUGI','Laba / Rugi']
   ];
   const tripById=id=>trips.find(x=>x.id===id);
   const invoiceById=id=>invoices.find(x=>x.id===id);
@@ -2137,6 +2137,31 @@ async function financeExpeditionProfitLossPage(){
     return true;
   });
   const reportDriverShares=driverShares.filter(x=>invoiceMatches(invoiceById(x.invoice_id)));
+  const driverNames=[...new Set(trips.map(t=>String(t.driver||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
+  const hakPerSjRows=[];
+  for(const share of reportDriverShares){
+    const inv=invoiceById(share.invoice_id),sum=summaryById(share.invoice_id);
+    if(!inv||inv.status!=='PAID')continue;
+    const invoiceTrips=tripIdsForInvoice(inv.id).map(tripById).filter(Boolean);
+    const invoicePayments=payments.filter(p=>p.invoice_id===inv.id);
+    const invoiceTax=invoicePayments.reduce((n,p)=>n+prodNum(p.tax_deduction),0);
+    const invoiceCash=invoicePayments.reduce((n,p)=>n+prodNum(p.amount),0);
+    const invoiceGross=prodNum(sum?.invoice_total||inv.total_amount||0);
+    if(invoiceGross<=0)continue;
+    for(const trip of invoiceTrips){
+      const driver=String(trip.driver||'').trim();
+      if(!driver||driver.toLowerCase()!==String(share.driver_name||'').trim().toLowerCase())continue;
+      const gross=prodNum(trip.trip_price)+prodNum(trip.additional)-prodNum(trip.deduction);
+      const ratio=gross/invoiceGross;
+      const tax=gross>0?invoiceTax*ratio:0;
+      const net=gross>0?invoiceCash*ratio:0;
+      const isNanang=driver.toLowerCase()==='nanang';
+      const isArip=driver.toLowerCase()==='arip indirwan';
+      const payout=driverPayouts.find(p=>p.invoice_id===inv.id&&String(p.driver_name||'').toLowerCase()===driver.toLowerCase());
+      hakPerSjRows.push({invoice:inv,trip,driver,gross,tax,net,company:isNanang?100000:isArip?net:null,driverRight:isNanang?net-100000:isArip?0:null,status:isNanang?(payout?'SUDAH DIBAYAR':'MENUNGGU PEMBAYARAN'):isArip?'PENDAPATAN PERUSAHAAN':'ATURAN HAK BELUM DITETAPKAN',paidOn:payout?.paid_on||null});
+    }
+  }
+  const reportHakPerSj=hakPerSjRows.filter(x=>!st.driver||(st.driver==='__OTHER__'? !['nanang','arip indirwan'].includes(x.driver.toLowerCase()):x.driver===st.driver));
   const reportPayouts=driverPayouts.filter(p=>{
     if(!inDate(p.paid_on))return false;
     const inv=invoiceById(p.invoice_id);if(!inv)return false;
@@ -2165,9 +2190,9 @@ async function financeExpeditionProfitLossPage(){
   const operationalProfit=revenueTotal-taxTotal-bopTotal;
   const netProfit=operationalProfit-maintenanceTotal-driverPayoutDueTotal;
 
-  const showCustomer=['RINGKASAN','PENDAPATAN','PENERIMAAN','PIUTANG','BUKU_BESAR','LABA_RUGI'].includes(st.view);
-  const showVehicle=['RINGKASAN','PENDAPATAN','PENERIMAAN','BOP','PERAWATAN','BUKU_BESAR','LABA_RUGI'].includes(st.view);
-  const showRoute=['RINGKASAN','PENDAPATAN','PENERIMAAN','BOP','BUKU_BESAR','LABA_RUGI'].includes(st.view);
+  const showCustomer=['RINGKASAN','PENDAPATAN','PENERIMAAN','PIUTANG','RINCIAN_HAK','BUKU_BESAR','LABA_RUGI'].includes(st.view);
+  const showVehicle=['RINGKASAN','PENDAPATAN','PENERIMAAN','BOP','PERAWATAN','RINCIAN_HAK','BUKU_BESAR','LABA_RUGI'].includes(st.view);
+  const showRoute=['RINGKASAN','PENDAPATAN','PENERIMAAN','BOP','RINCIAN_HAK','BUKU_BESAR','LABA_RUGI'].includes(st.view);
   const showStatus=['PENDAPATAN','PENERIMAAN','PIUTANG'].includes(st.view);
 
   let body='';
@@ -2220,6 +2245,16 @@ async function financeExpeditionProfitLossPage(){
       reportPayments.map(p=>{const i=invoiceById(p.invoice_id);return '<tr><td>'+prodDateId(p.paid_on)+'</td><td>'+esc(i?.customer_name||'-')+'</td><td>'+esc(i?.invoice_number||'-')+'</td><td>'+esc(p.method||'-')+'</td><td>'+esc(p.reference||'-')+'</td><td>Rp '+prodFmt(p.amount,0)+'</td><td>'+esc(p.notes||'-')+'</td></tr>';}).join('')+
       '</tbody></table></div>'+
       (reportPayments.length?'<div class="rhpp-summary-cards" style="margin-top:14px"><div class="rhpp-summary-card"><span>Total Kas Diterima</span><strong>Rp '+prodFmt(cashTotal,0)+'</strong></div><div class="rhpp-summary-card"><span>Jumlah Penerimaan</span><strong>'+reportPayments.length+'</strong></div></div>':'<p class="muted">Tidak ada penerimaan kas pada filter ini.</p>');
+  }else if(st.view==='RINCIAN_HAK'){
+    const totalGross=reportHakPerSj.reduce((n,x)=>n+x.gross,0),totalTax=reportHakPerSj.reduce((n,x)=>n+x.tax,0),totalNet=reportHakPerSj.reduce((n,x)=>n+x.net,0);
+    const totalCompany=reportHakPerSj.reduce((n,x)=>n+(x.company??0),0),totalDriver=reportHakPerSj.reduce((n,x)=>n+(x.driverRight??0),0);
+    body='<p class="muted">Satu baris untuk setiap SJ pada INV Bounty yang sudah lunas dan masuk aturan pembagian hak. Pajak dan kas bersih dialokasikan proporsional berdasarkan nilai bruto SJ terhadap total INV.</p>'+
+      '<div class="rhpp-summary-cards"><div class="rhpp-summary-card"><span>Jumlah SJ</span><strong>'+reportHakPerSj.length+'</strong></div><div class="rhpp-summary-card"><span>Bagian Bruto</span><strong>Rp '+prodFmt(totalGross,0)+'</strong></div><div class="rhpp-summary-card"><span>Pajak Proporsional</span><strong>Rp '+prodFmt(totalTax,0)+'</strong></div><div class="rhpp-summary-card"><span>Bagian Kas Bersih</span><strong>Rp '+prodFmt(totalNet,0)+'</strong></div></div>'+
+      '<div class="tablewrap"><table><thead><tr><th>Tgl INV</th><th>INV</th><th>No. SJ</th><th>Tgl SJ</th><th>Pelanggan</th><th>Sopir</th><th>Kendaraan</th><th>Area/Rute</th><th>Bruto SJ</th><th>Pajak Proporsional</th><th>Kas Bersih</th><th>Hak Perusahaan</th><th>Hak Sopir</th><th>Status</th></tr></thead><tbody>'+
+      reportHakPerSj.map(x=>'<tr><td>'+prodDateId(x.invoice.invoice_date)+'</td><td>'+esc(x.invoice.invoice_number)+'</td><td>'+esc(x.trip.mts_sj||'-')+'</td><td>'+prodDateId(x.trip.trip_date)+'</td><td>'+esc(x.invoice.customer_name||'-')+'</td><td>'+esc(x.driver)+'</td><td>'+esc(x.trip.vehicle||'-')+'</td><td>'+esc(x.trip.zone||'-')+'</td><td>Rp '+prodFmt(x.gross,0)+'</td><td>Rp '+prodFmt(x.tax,0)+'</td><td>Rp '+prodFmt(x.net,0)+'</td><td>'+(x.company===null?'<span class="muted">Belum diatur</span>':'Rp '+prodFmt(x.company,0))+'</td><td>'+(x.driverRight===null?'<span class="muted">Belum diatur</span>':'<strong>Rp '+prodFmt(x.driverRight,0)+'</strong>')+'</td><td>'+esc(x.status)+(x.paidOn?' · '+prodDateId(x.paidOn):'')+'</td></tr>').join('')+
+      '</tbody><tfoot><tr><th colspan="8">TOTAL BARIS TERHITUNG</th><th>Rp '+prodFmt(totalGross,0)+'</th><th>Rp '+prodFmt(totalTax,0)+'</th><th>Rp '+prodFmt(totalNet,0)+'</th><th>Rp '+prodFmt(totalCompany,0)+'</th><th>Rp '+prodFmt(totalDriver,0)+'</th><th></th></tr></tfoot></table></div>'+
+      (reportHakPerSj.length?'':'<p class="muted">Belum ada rincian SJ dari INV Bounty yang lunas dan memenuhi aturan hak pada filter ini.</p>')+
+      '<p class="muted">Nanang: hak per SJ = kas bersih proporsional dikurangi Rp100.000; Rp100.000/SJ menjadi hak perusahaan. Arip Indirwan: kas bersih proporsional menjadi pendapatan perusahaan dan hak sopir Rp0. Sopir lain ditampilkan, tetapi nominal hak tidak dihitung sebelum aturan haknya ditetapkan.</p>';
   }else if(st.view==='HAK_SOPIR'){
     body='<div class="tablewrap"><table><thead><tr><th>Tanggal INV</th><th>Invoice</th><th>Sopir</th><th>Jumlah SJ</th><th>Bagian Bruto</th><th>Pajak Proporsional</th><th>Bagian Kas Bersih</th><th>Bagian Perusahaan</th><th>Dibayar</th></tr></thead><tbody>'+
       reportDriverShares.map(x=>'<tr><td>'+prodDateId(x.invoice_date)+'</td><td>'+esc(x.invoice_number)+'</td><td>'+esc(x.driver_name)+'</td><td>'+prodFmt(x.sj_count,0)+'</td><td>Rp '+prodFmt(x.gross_share,0)+'</td><td>Rp '+prodFmt(x.tax_share,0)+'</td><td>Rp '+prodFmt(x.net_cash_share,0)+'</td><td>Rp '+prodFmt(x.company_retained,0)+'</td><td>Rp '+prodFmt(x.driver_payout,0)+'</td><td>'+(x.driver_name.toLowerCase()==='nanang'?(x.payout_paid?'DIBAYAR '+prodDateId(x.payout_paid_on):'MENUNGGU PEMBAYARAN'):'PENDAPATAN PERUSAHAAN')+'</td></tr>').join('')+
@@ -2265,6 +2300,7 @@ async function financeExpeditionProfitLossPage(){
       (showVehicle?'<label>Kendaraan<select id="fxReportVehicle"><option value="">Semua Kendaraan</option>'+vehicles.map(v=>'<option value="'+esc(v)+'" '+(st.vehicle===v?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>':'')+
       (showRoute?'<label>Rute<select id="fxReportRoute"><option value="">Semua Rute</option>'+routes.map(v=>'<option value="'+esc(v)+'" '+(st.route===v?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>':'')+
       (showStatus?'<label>Status<select id="fxReportStatus"><option value="">Semua Status</option><option value="ISSUED" '+(st.status==='ISSUED'?'selected':'')+'>ISSUED</option><option value="PAID" '+(st.status==='PAID'?'selected':'')+'>PAID</option><option value="VOID" '+(st.status==='VOID'?'selected':'')+'>VOID</option></select></label>':'')+
+      (st.view==='RINCIAN_HAK'?'<label>Filter Sopir<select id="fxReportDriver"><option value="">Semua Sopir</option><option value="Nanang" '+(st.driver==='Nanang'?'selected':'')+'>Nanang</option><option value="Arip Indirwan" '+(st.driver==='Arip Indirwan'?'selected':'')+'>Arip Indirwan</option><option value="__OTHER__" '+(st.driver==='__OTHER__'?'selected':'')+'>Sopir Lainnya</option>'+driverNames.filter(n=>!['nanang','arip indirwan'].includes(n.toLowerCase())).map(n=>'<option value="'+esc(n)+'" '+(st.driver===n?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>':'')+
       '<div class="inline-actions"><button type="button" id="fxReportApply">Terapkan</button><button type="button" id="fxReportReset">Reset Filter</button></div>'+
     '</div></section>'+
     '<section class="panel" id="fxReportCenterPrintArea"><h3>'+esc(views.find(v=>v[0]===st.view)?.[1]||'Laporan Expedisi')+'</h3>'+body+'</section>';
@@ -2280,10 +2316,11 @@ async function financeExpeditionProfitLossPage(){
     st.vehicle=document.getElementById('fxReportVehicle')?.value||'';
     st.route=document.getElementById('fxReportRoute')?.value||'';
     st.status=document.getElementById('fxReportStatus')?.value||'';
+    st.driver=document.getElementById('fxReportDriver')?.value||'';
     await financeExpeditionProfitLossPage();
   };
   const reset=document.getElementById('fxReportReset');
-  if(reset)reset.onclick=async()=>{window.__fxReportState={view:st.view,from:'',to:'',customer:'',vehicle:'',route:'',status:''};await financeExpeditionProfitLossPage();};
+  if(reset)reset.onclick=async()=>{window.__fxReportState={view:st.view,from:'',to:'',customer:'',vehicle:'',route:'',status:'',driver:''};await financeExpeditionProfitLossPage();};
   const p=document.getElementById('fxReportCenterPrint');if(p)p.onclick=()=>printFinanceDocument('fxReportCenterPrintArea','Laporan Expedisi - '+(views.find(v=>v[0]===st.view)?.[1]||'Ringkasan'));const fxCenterExcel=document.getElementById('fxReportCenterPrintExcel');if(fxCenterExcel)fxCenterExcel.onclick=()=>exportFinanceDocumentExcel('fxReportCenterPrintArea','Laporan Expedisi - '+(views.find(v=>v[0]===st.view)?.[1]||'Ringkasan'));
 }
 

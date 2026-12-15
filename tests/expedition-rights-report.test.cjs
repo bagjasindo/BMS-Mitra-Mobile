@@ -20,6 +20,19 @@ test('Rincian Hak hanya menghitung INV PAID dan mengalokasikan pajak/kas secara 
 
 test('Aturan Nanang dan Arip tidak dicampur dengan aturan sopir lain yang belum ditetapkan',()=>{
   assert.match(source,/isNanang\?100000:isArip\?net:null/);
-  assert.match(source,/isNanang\?net-100000:isArip\?0:null/);
+  assert.match(source,/driverRight:isNanang\?Math\.max\(0,net-100000\):isArip\?0:null/);
+  assert.match(source,/KAS BERSIH KURANG DARI POTONGAN RP100\.000/);
   assert.match(source,/ATURAN HAK BELUM DITETAPKAN/);
+});
+
+test('Penerimaan Bounty menampilkan pajak otomatis dan laporan penerimaan memisahkan kas dengan pajak',()=>{
+  assert.match(source,/fxPaymentTaxPreview/);
+  assert.match(source,/Potongan Pajak \(otomatis\)/);
+  assert.match(source,/tax_deduction\|\|0/);
+  assert.match(source,/Total Pajak Dipotong/);
+});
+
+test('Rincian Hak per SJ menampilkan status pembayaran pada tingkat INV',()=>{
+  assert.match(source,/DIBAYAR BERSAMA INV/);
+  assert.match(source,/Harus Dibayar ke Sopir/);
 });

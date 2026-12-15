@@ -95,3 +95,19 @@ test('Laporan Per Sopir memakai alur pilih INV, buka rincian, lalu pilih sopir',
   assert.match(source,/selectedFlowReportRows=selectedFlowDriver\?selectedFlowRows\.filter/);
   assert.match(source,/BRU: aturan hak perusahaan dan hak sopir belum ditetapkan/);
 });
+
+
+test('Laba Rugi Global memasukkan pembayaran hak sopir tanpa menghitung ganda perawatan',()=>{
+  assert.match(source,/const labaExp=prodNum\(exp\.net_profit\)\+perawatanExp/);
+  assert.match(source,/Setelah hak sopir, sebelum perawatan/);
+});
+
+test('SQL settlement menghitung hak berdasarkan Master dan mendukung pembayaran per sopir',()=>{
+  const migration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261215160000_expedition_driver_master_settlement_v2.sql'),'utf8');
+  assert.match(migration,/left join public\.expedition_drivers d on lower\(btrim\(d\.name\)\)=lower\(btrim\(t\.driver\)\)/);
+  assert.match(migration,/d\.settlement_type='PERSONAL_VEHICLE'/);
+  assert.match(migration,/d\.settlement_type='COMPANY_VEHICLE'/);
+  assert.match(migration,/finance_expedition_driver_payout_preview_v2/);
+  assert.match(migration,/finance_pay_expedition_driver_payout_v2/);
+  assert.match(migration,/p_driver_name text/);
+});

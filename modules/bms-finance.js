@@ -1372,7 +1372,7 @@ async function financeExpeditionPaymentPage(){
         summaries.filter(x=>((prodNum(x.receivable)>0&&!payments.some(p=>p.invoice_id===x.invoice_id))||x.invoice_id===editPayment?.invoice_id)&&x.status!=="VOID").map(x=>'<option value="'+esc(x.invoice_id)+'" '+(editPayment?.invoice_id===x.invoice_id?'selected':'')+'>'+esc(invoiceLabel(x.invoice_id))+'</option>').join('')+
       '</select></label>'+
       '<label>Tanggal Bayar<input name="paid_on" type="date" value="'+esc(editPayment?.paid_on||today)+'" required></label>'+
-      '<label>Nominal<input name="amount" type="text" inputmode="decimal" data-number="1" value="'+(editPayment?fmtNumber(editPayment.amount):'')+'" required></label>'+
+      '<label>Nominal Diterima<input id="fxPaymentAmount" name="amount" type="text" inputmode="decimal" data-number="1" value="'+(editPayment?fmtNumber(editPayment.amount):'')+'" required></label><label>Potongan Pajak (otomatis)<input id="fxPaymentTaxPreview" type="text" value="'+(editPayment?'Rp '+prodFmt(editPayment.tax_deduction||0,0):'Dihitung otomatis')+'" readonly></label><p class="muted">Pembayaran Bounty dicatat satu kali. Sistem menghitung pajak = total INV dikurangi uang yang benar-benar diterima. Pastikan nominal diterima sesuai bukti transfer/tunai.</p>'+
       '<label>Metode<select name="method"><option value="TRANSFER" '+((editPayment?.method||'TRANSFER')==='TRANSFER'?'selected':'')+'>Transfer</option><option value="TUNAI" '+(editPayment?.method==='TUNAI'?'selected':'')+'>Tunai</option></select></label>'+
       '<label>Referensi<input name="reference" value="'+esc(editPayment?.reference||'')+'" placeholder="Opsional"></label>'+
       '<label>Catatan<textarea name="notes">'+esc(editPayment?.notes||'')+'</textarea></label>'+
@@ -1440,7 +1440,23 @@ async function financeExpeditionPaymentPage(){
     window.__fxDriverPayoutInvoice='';
     await financeExpeditionPaymentPage();msg('Pembayaran hak Nanang berhasil dicatat satu kali dan masuk Arus Kas.',true);
   };
-  const pf=document.getElementById('fxPaymentForm');
+  const fxPaymentForm=document.getElementById('fxPaymentForm');
+  const fxPaymentAmount=document.getElementById('fxPaymentAmount');
+  const fxPaymentTaxPreview=document.getElementById('fxPaymentTaxPreview');
+  const syncFxPaymentTaxPreview=()=>{
+    if(!fxPaymentTaxPreview)return;
+    const invoiceId=String(fxPaymentForm?.elements?.invoice_id?.value||'');
+    const invoice=summaries.find(x=>x.invoice_id===invoiceId);
+    const amount=normalizeInputID(fxPaymentAmount?.value);
+    const tax=invoice&&amount!==null?Math.max(0,prodNum(invoice.invoice_total)-amount):0;
+    fxPaymentTaxPreview.value=invoice&&amount!==null?'Rp '+prodFmt(tax,0):'Dihitung otomatis';
+  };
+  if(fxPaymentForm){
+    fxPaymentAmount?.addEventListener('input',syncFxPaymentTaxPreview);
+    fxPaymentForm.elements.invoice_id?.addEventListener('change',syncFxPaymentTaxPreview);
+    syncFxPaymentTaxPreview();
+  }
+  const pf=fxPaymentForm;
   if(pf)pf.onsubmit=async ev=>{
     ev.preventDefault();const fd=new FormData(pf),id=String(fd.get('invoice_id')||''),amount=normalizeInputID(fd.get('amount'));
     const x=summaries.find(v=>v.invoice_id===id);
@@ -2158,7 +2174,7 @@ async function financeExpeditionProfitLossPage(){
       const isNanang=driver.toLowerCase()==='nanang';
       const isArip=driver.toLowerCase()==='arip indirwan';
       const payout=driverPayouts.find(p=>p.invoice_id===inv.id&&String(p.driver_name||'').toLowerCase()===driver.toLowerCase());
-      hakPerSjRows.push({invoice:inv,trip,driver,gross,tax,net,company:isNanang?100000:isArip?net:null,driverRight:isNanang?net-100000:isArip?0:null,status:isNanang?(payout?'SUDAH DIBAYAR':'MENUNGGU PEMBAYARAN'):isArip?'PENDAPATAN PERUSAHAAN':'ATURAN HAK BELUM DITETAPKAN',paidOn:payout?.paid_on||null});
+      hakPerSjRows.push({invoice:inv,trip,driver,gross,tax,net,company:isNanang?100000:isArip?net:null,driverRight:isNanang?Math.max(0,net-100000):isArip?0:null,status:isNanang?(net+0.0001<100000?'KAS BERSIH KURANG DARI POTONGAN RP100.000':payout?'DIBAYAR BERSAMA INV':'BELUM DIBAYAR'):isArip?'PENDAPATAN PERUSAHAAN':'ATURAN HAK BELUM DITETAPKAN',paidOn:payout?.paid_on||null});
     }
   }
   const reportHakPerSj=hakPerSjRows.filter(x=>!st.driver||(st.driver==='__OTHER__'? !['nanang','arip indirwan'].includes(x.driver.toLowerCase()):x.driver===st.driver));
@@ -2241,10 +2257,10 @@ async function financeExpeditionProfitLossPage(){
         '<tr><td><strong>GRAND TOTAL</strong></td><td><strong>'+revenueRows.length+' data</strong></td><td style="text-align:right"><strong>Rp '+prodFmt(revenueTotal,0)+'</strong></td></tr>'+
       '</tbody></table></div>':'<p class="muted">Tidak ada pendapatan pada filter ini.</p>');
   }else if(st.view==='PENERIMAAN'){
-    body='<div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>Pelanggan</th><th>Invoice</th><th>Metode</th><th>Referensi</th><th>Nominal</th><th>Catatan</th></tr></thead><tbody>'+
-      reportPayments.map(p=>{const i=invoiceById(p.invoice_id);return '<tr><td>'+prodDateId(p.paid_on)+'</td><td>'+esc(i?.customer_name||'-')+'</td><td>'+esc(i?.invoice_number||'-')+'</td><td>'+esc(p.method||'-')+'</td><td>'+esc(p.reference||'-')+'</td><td>Rp '+prodFmt(p.amount,0)+'</td><td>'+esc(p.notes||'-')+'</td></tr>';}).join('')+
+    body='<div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>Pelanggan</th><th>Invoice</th><th>Metode</th><th>Referensi</th><th>Kas Diterima</th><th>Pajak Dipotong</th><th>Catatan</th></tr></thead><tbody>'+
+      reportPayments.map(p=>{const i=invoiceById(p.invoice_id);return '<tr><td>'+prodDateId(p.paid_on)+'</td><td>'+esc(i?.customer_name||'-')+'</td><td>'+esc(i?.invoice_number||'-')+'</td><td>'+esc(p.method||'-')+'</td><td>'+esc(p.reference||'-')+'</td><td>Rp '+prodFmt(p.amount,0)+'</td><td>Rp '+prodFmt(p.tax_deduction||0,0)+'</td><td>'+esc(p.notes||'-')+'</td></tr>';}).join('')+
       '</tbody></table></div>'+
-      (reportPayments.length?'<div class="rhpp-summary-cards" style="margin-top:14px"><div class="rhpp-summary-card"><span>Total Kas Diterima</span><strong>Rp '+prodFmt(cashTotal,0)+'</strong></div><div class="rhpp-summary-card"><span>Jumlah Penerimaan</span><strong>'+reportPayments.length+'</strong></div></div>':'<p class="muted">Tidak ada penerimaan kas pada filter ini.</p>');
+      (reportPayments.length?'<div class="rhpp-summary-cards" style="margin-top:14px"><div class="rhpp-summary-card"><span>Total Kas Diterima</span><strong>Rp '+prodFmt(cashTotal,0)+'</strong></div><div class="rhpp-summary-card"><span>Total Pajak Dipotong</span><strong>Rp '+prodFmt(taxTotal,0)+'</strong></div><div class="rhpp-summary-card"><span>Jumlah Penerimaan</span><strong>'+reportPayments.length+'</strong></div></div>':'<p class="muted">Tidak ada penerimaan kas pada filter ini.</p>');
   }else if(st.view==='RINCIAN_HAK'){
     const totalGross=reportHakPerSj.reduce((n,x)=>n+x.gross,0),totalTax=reportHakPerSj.reduce((n,x)=>n+x.tax,0),totalNet=reportHakPerSj.reduce((n,x)=>n+x.net,0);
     const totalCompany=reportHakPerSj.reduce((n,x)=>n+(x.company??0),0),totalDriver=reportHakPerSj.reduce((n,x)=>n+(x.driverRight??0),0);

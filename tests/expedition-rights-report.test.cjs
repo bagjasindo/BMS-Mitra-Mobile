@@ -10,7 +10,7 @@ test('Invoice PDF uses high-contrast table text, borders and print colors',()=>{
   assert.match(source,/print-color-adjust:exact!important/);
   assert.match(source,/border:1px solid #64748b;color:#111!important/);
   assert.match(source,/background:#174f73!important;color:#fff!important/);
-  assert.match(source,/tbody tr:nth-child\(even\)\{background:#eaf1f6!important\}/);
+  assert.match(source,/tbody tr:nth-child\(even\) td\{background-color:#dcebf7!important\}/);
 });
 
 test('Rincian Hak Sopir memiliki menu Keuangan tersendiri dan membuka halaman khusus',()=>{

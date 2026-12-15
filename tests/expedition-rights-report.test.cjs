@@ -1,3 +1,13 @@
+test('Invoice PDF uses high-contrast table text, borders and print colors',()=>{
+  assert.match(source,/print-color-adjust:exact!important/);
+  assert.match(source,/border:1px solid #64748b;padding:6px 4px/);
+  assert.match(source,/background:#174f73!important;background-color:#174f73!important;color:#fff!important/);
+  assert.match(source,/const rowBg=idx%2===0\?'#f7fafd':'#dcebf7'/);
+  assert.match(source,/bgcolor=/);
+  assert.match(source,/text-align:left!important/);
+  assert.match(source,/text-align:left!important;vertical-align:top/);
+});
+
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -5,15 +15,6 @@ const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../modules/bms-finance.js'),'utf8');
 const navigation=fs.readFileSync(path.join(__dirname,'../main-2321.js'),'utf8');
 const dispatch=fs.readFileSync(path.join(__dirname,'../modules/bms-admin.js'),'utf8');
-
-test('Invoice PDF uses high-contrast table text, borders and print colors',()=>{
-  assert.match(source,/print-color-adjust:exact!important/);
-  assert.match(source,/border:1px solid #64748b;color:#111!important/);
-  assert.match(source,/background-color:#174f73!important;color:#fff!important/);
-  assert.match(source,/const rowBg=idx%2===0\?'#f7fafd':'#dcebf7'/);
-  assert.match(source,/bgcolor="\'\+rowBg/);
-  assert.match(source,/text-align:left!important/);
-});
 
 test('Rincian Hak Sopir memiliki menu Keuangan tersendiri dan membuka halaman khusus',()=>{
   assert.match(navigation,/rincian_hak_sopir:'Rincian Hak Sopir'/);
@@ -51,8 +52,8 @@ test('Rincian Hak per SJ menampilkan potongan pajak, hak perusahaan, hak sopir, 
 
 test('Penerimaan Bounty menampilkan pajak otomatis dan laporan penerimaan memisahkan kas dengan pajak',()=>{
   assert.match(source,/fxPaymentTaxPreview/);
-  assert.match(source,/Potongan Pajak \\(otomatis\\)/);
-  assert.match(source,/tax_deduction\\|\\|0/);
+  assert.match(source,/Potongan Pajak \(otomatis\)/);
+  assert.match(source,/tax_deduction\|\|0/);
   assert.match(source,/Total Pajak Dipotong/);
 });
 

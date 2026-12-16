@@ -77,7 +77,7 @@ test('Rincian Hak juga memasukkan setiap SJ dari INV BRU dengan sumber data dan 
   assert.match(source,/source:'BRU'/);
   assert.match(source,/x\.trip\.sj_number/);
   assert.match(source,/x\.trip\.area_name_snapshot/);
-  assert.match(source,/ATURAN HAK BRU BELUM DITETAPKAN/);
+  assert.match(source,/const settlementType=driverSettlementType\(driver\)/);\n  assert.match(source,/const company=personal\?100000:companyVehicle\?0:null/);\n  assert.match(source,/const driverRight=isPaid&&personal\?Math\.max\(0,net-100000\):isPaid&&companyVehicle\?net:null/);\n  assert.match(source,/MASTER SOPIR BELUM DIATUR/);
   assert.match(source,/x\.source==='BRU'/);
 });
 
@@ -93,7 +93,7 @@ test('Laporan Per Sopir memakai alur pilih INV, buka rincian, lalu pilih sopir',
   assert.match(source,/fxDriverFlowDriver/);
   assert.match(source,/selectedFlowRows=selectedFlowInvoice\?hakPerSjRows\.filter/);
   assert.match(source,/selectedFlowReportRows=selectedFlowDriver\?selectedFlowRows\.filter/);
-  assert.match(source,/BRU: aturan hak perusahaan dan hak sopir belum ditetapkan/);
+  assert.match(source,/BRU: mengikuti Master Sopir\. Kendaraan pribadi dipotong Rp100\.000 per SJ; kendaraan perusahaan tidak dipotong selain pajak\./);
 });
 
 

@@ -53,6 +53,7 @@ test('Penerimaan BRU dapat dikoreksi aman sebelum payout dan terkunci setelah ha
   assert.match(finance,/data-edit-bru-payment/);
   assert.match(finance,/finance_correct_expedisi_bru_payment_v1/);
   assert.match(finance,/if\(editBruPayment\)/);
+  assert.match(finance,/editBruPayment&&editBruPayment\.invoice_id===selected\.id\?prodNum\(selected\.total_amount\):bruOutstanding\(selected\)/);
   assert.match(finance,/Terkunci · hak sopir sudah dibayar/);
   const correction=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261216125352_expedisi_bru_payment_correction.sql'),'utf8');
   assert.match(correction,/finance_correct_expedisi_bru_payment_v1/);

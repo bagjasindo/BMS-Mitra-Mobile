@@ -77,7 +77,10 @@ test('Rincian Hak juga memasukkan setiap SJ dari INV BRU dengan sumber data dan 
   assert.match(source,/source:'BRU'/);
   assert.match(source,/x\.trip\.sj_number/);
   assert.match(source,/x\.trip\.area_name_snapshot/);
-  assert.match(source,/const settlementType=driverSettlementType\(driver\)/);\n  assert.match(source,/const company=personal\?100000:companyVehicle\?0:null/);\n  assert.match(source,/const driverRight=isPaid&&personal\?Math\.max\(0,net-100000\):isPaid&&companyVehicle\?net:null/);\n  assert.match(source,/MASTER SOPIR BELUM DIATUR/);
+  assert.match(source,/const settlementType=driverSettlementType\(driver\)/);
+  assert.match(source,/const company=personal\?100000:companyVehicle\?0:null/);
+  assert.match(source,/const driverRight=isPaid&&personal\?Math\.max\(0,net-100000\):isPaid&&companyVehicle\?net:null/);
+  assert.match(source,/MASTER SOPIR BELUM DIATUR/);
   assert.match(source,/x\.source==='BRU'/);
 });
 

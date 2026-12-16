@@ -2288,7 +2288,7 @@ async function financeExpeditionProfitLossPage(){
   const reportPayouts=[...driverPayouts.map(p=>({...p,source:'BOUNTY'})),...bruDriverPayoutPreview.filter(p=>p.payout_id).map(p=>({...p,source:'BRU',payout_amount:p.payout_due,paid_on:p.payout_paid_on}))].filter(p=>{
     if(!inDate(p.paid_on))return false;
     const inv=p.source==='BRU'?bruInvoiceById(p.invoice_id):invoiceById(p.invoice_id);if(!inv)return false;
-    if(st.customer&&inv.customer_name!==st.customer)return false;
+    if(st.customer&&(p.source==='BRU'?'BRU Majalengka':inv.customer_name)!==st.customer)return false;
     const ts=p.source==='BRU'?bruTripIdsForInvoice(p.invoice_id).map(bruTripById).filter(Boolean):tripIdsForInvoice(p.invoice_id).map(tripById).filter(Boolean);
     if(st.vehicle&&!ts.some(t=>String((p.source==='BRU'?t.vehicle_number:t.vehicle)||'')===st.vehicle))return false;
     if(st.route&&!ts.some(t=>String((p.source==='BRU'?t.area_name_snapshot:t.zone)||'')===st.route))return false;

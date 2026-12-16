@@ -46,3 +46,17 @@ test('Pembayaran INV BRU harus satu kali dan langsung lunas termasuk potongan pa
   assert.match(fullPayment,/new\.amount\+coalesce\(new\.tax_deduction,0\)/);
   assert.match(fullPayment,/sum\(amount\+coalesce\(tax_deduction,0\)\)/);
 });
+
+
+test('Penerimaan BRU dapat dikoreksi aman sebelum payout dan terkunci setelah hak sopir dibayar',()=>{
+  assert.match(finance,/window\.__bruPaymentEdit/);
+  assert.match(finance,/data-edit-bru-payment/);
+  assert.match(finance,/finance_correct_expedisi_bru_payment_v1/);
+  assert.match(finance,/if\(editBruPayment\)/);
+  assert.match(finance,/Terkunci · hak sopir sudah dibayar/);
+  const correction=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261216125352_expedisi_bru_payment_correction.sql'),'utf8');
+  assert.match(correction,/finance_correct_expedisi_bru_payment_v1/);
+  assert.match(correction,/Penerimaan BRU tidak dapat dikoreksi setelah hak sopir dibayarkan/);
+  assert.match(correction,/Koreksi hanya tersedia untuk INV BRU dengan satu penerimaan penuh/);
+  assert.match(correction,/tax_deduction=v_tax/);
+});

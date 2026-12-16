@@ -145,3 +145,11 @@ test('P&L mengakru hak sopir Bounty dan BRU saat INV lunas, bukan hanya setelah 
   assert.match(migration,/sum\(p\.payout_due\) from public\.finance_expedisi_bru_driver_payout_preview_v1/);
   assert.match(migration,/Akrual hak sopir timbul ketika INV lunas/);
 });
+
+
+test('Arus Kas v7 tidak menggandakan payout Bounty yang sudah tercatat pada v6',()=>{
+  const migration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261216125955_fix_duplicate_bounty_payout_cashflow.sql'),'utf8');
+  assert.match(migration,/select \* from public\.finance_cashflow_entries_v6\(\)/);
+  assert.match(migration,/BAYAR HAK SOPIR BRU/);
+  assert.doesNotMatch(migration,/BAYAR HAK SOPIR BOUNTY/);
+});

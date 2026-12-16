@@ -1335,6 +1335,7 @@ async function financeExpeditionPaymentPage(){
   const invoices=ir.data||[],summaries=sr.data||[],payments=pr.data||[],bruInvoices=bruIr.data||[],bruPayments=bruPr.data||[],payoutPreview=payoutR.data||[],editablePaymentIds=new Set((editableR.data||[]).map(x=>x.payment_id)),driverShares=shareR.data||[],bruPayoutPreview=bruPayoutR.data||[];
   const bruPaidFor=id=>bruPayments.filter(x=>x.invoice_id===id).reduce((n,x)=>n+prodNum(x.amount),0);
   const bruTaxFor=id=>bruPayments.filter(x=>x.invoice_id===id).reduce((n,x)=>n+prodNum(x.tax_deduction),0);
+  const activeBruInvoices=bruInvoices.filter(i=>i.status!=='BATAL');
   const bountyTaxFor=id=>payments.filter(x=>x.invoice_id===id).reduce((n,x)=>n+prodNum(x.tax_deduction),0);
   const bruOutstanding=i=>Math.max(0,prodNum(i.total_amount)-bruPaidFor(i.id)-bruTaxFor(i.id));
   const err=[ir,sr,pr,bruIr,bruPr,payoutR,editableR,shareR,bruPayoutR].find(x=>x.error)?.error;
@@ -1343,12 +1344,12 @@ async function financeExpeditionPaymentPage(){
     const i=invoices.find(x=>x.id===id),x=summaries.find(v=>v.invoice_id===id);
     return i?i.invoice_number+' · '+i.customer_name+' · Sisa Rp '+prodFmt(x?.receivable||0,0):'-';
   };
-  const totalInvoice=summaries.reduce((n,x)=>n+prodNum(x.invoice_total),0)+bruInvoices.reduce((n,x)=>n+prodNum(x.total_amount),0);
-  const totalPaid=summaries.reduce((n,x)=>n+prodNum(x.paid_total),0)+bruPayments.reduce((n,x)=>n+prodNum(x.amount),0);
-  const totalReceivable=summaries.reduce((n,x)=>n+prodNum(x.receivable),0)+bruInvoices.reduce((n,x)=>n+bruOutstanding(x),0);
+  const totalInvoice=summaries.reduce((n,x)=>n+prodNum(x.invoice_total),0)+activeBruInvoices.reduce((n,x)=>n+prodNum(x.total_amount),0);
+  const totalPaid=summaries.reduce((n,x)=>n+prodNum(x.paid_total),0)+bruPayments.filter(p=>activeBruInvoices.some(i=>i.id===p.invoice_id)).reduce((n,x)=>n+prodNum(x.amount),0);
+  const totalReceivable=summaries.reduce((n,x)=>n+prodNum(x.receivable),0)+activeBruInvoices.reduce((n,x)=>n+bruOutstanding(x),0);
   const combinedInvoiceRows=[
     ...summaries.map(x=>({source:'BOUNTY',number:x.invoice_number,customer:x.customer_name,total:prodNum(x.invoice_total),paid:prodNum(x.paid_total),tax:bountyTaxFor(x.invoice_id),outstanding:prodNum(x.receivable),status:x.status})),
-    ...bruInvoices.map(x=>({source:'BRU',number:x.invoice_number,customer:'BRU Majalengka',total:prodNum(x.total_amount),paid:bruPaidFor(x.id),tax:bruTaxFor(x.id),outstanding:bruOutstanding(x),status:x.status}))
+    ...activeBruInvoices.map(x=>({source:'BRU',number:x.invoice_number,customer:'BRU Majalengka',total:prodNum(x.total_amount),paid:bruPaidFor(x.id),tax:bruTaxFor(x.id),outstanding:bruOutstanding(x),status:x.status}))
   ];
   window.__fxPaymentEdit=window.__fxPaymentEdit||'';
   window.__fxPaymentHistory=window.__fxPaymentHistory||{from:'',to:'',shown:false};

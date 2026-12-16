@@ -248,8 +248,10 @@ as $$
       +coalesce((select sum(p.tax_deduction) from public.expedisi_bru_payments p),0))::numeric amount
   ),
   driver_payout as (
-    select (coalesce((select sum(p.payout_amount) from public.finance_expedition_driver_payouts p),0)
-      +coalesce((select sum(p.payout_amount) from public.expedisi_bru_driver_payouts p),0))::numeric amount
+    -- Akrual hak sopir timbul ketika INV lunas; jangan menunggu transfer payout.
+    -- Preview menghitung seluruh hak per INV/sopir dan tidak menggandakan pembayaran aktual.
+    select (coalesce((select sum(p.payout_due) from public.finance_expedition_driver_payout_preview_v2() p),0)
+      +coalesce((select sum(p.payout_due) from public.finance_expedisi_bru_driver_payout_preview_v1() p),0))::numeric amount
   ),
   bounty_receivable as (
     select coalesce(sum(greatest(0,gross.total-coalesce(pay.settled,0))),0)::numeric amount

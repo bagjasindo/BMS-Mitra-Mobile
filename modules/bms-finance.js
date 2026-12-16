@@ -2114,6 +2114,7 @@ async function financeExpeditionProfitLossPage(){
   const trips=tr.data||[],invoices=ir.data||[],links=iir.data||[],payments=pr.data||[],summaries=sr.data||[],bops=br.data||[],maintenance=mr.data||[],customers=cr.data||[],driverPayouts=dpr.data||[],driverShares=dsr.data||[];
   const bruInvoices=bir.data||[],bruLinks=biir.data||[],bruPayments=bpr.data||[],bruTrips=btr.data||[],bruCashAdvances=bra.data||[],driverMasters=dmr.data||[];
   const err=[tr,ir,iir,pr,sr,br,mr,cr,dpr,dsr,bir,biir,bpr,btr,bra,dmr].find(x=>x.error)?.error;
+  const canonicalDriverName=name=>{const raw=String(name||'').trim();return driverMasters.find(d=>String(d.name||'').trim().toLowerCase()===raw.toLowerCase())?.name||raw;};
   const driverSettlementType=name=>driverMasters.find(d=>String(d.name||'').trim().toLowerCase()===String(name||'').trim().toLowerCase())?.settlement_type||null;
 
   window.__fxReportState=window.__fxReportState||{view:'RINGKASAN',from:'',to:'',customer:'',vehicle:'',route:'',status:'',driver:''};
@@ -2200,7 +2201,7 @@ async function financeExpeditionProfitLossPage(){
     return true;
   });
   const reportDriverShares=driverShares.filter(x=>invoiceMatches(invoiceById(x.invoice_id)));
-  const driverNames=[...new Set(trips.map(t=>String(t.driver||'').trim()).filter(Boolean).concat(bruTrips.map(t=>String(t.driver_name||'').trim()).filter(Boolean)))].sort((a,b)=>a.localeCompare(b,'id'));
+  const driverNames=[...new Map(trips.map(t=>t.driver).concat(bruTrips.map(t=>t.driver_name)).filter(Boolean).map(raw=>{const name=canonicalDriverName(raw);return [name.toLowerCase(),name];})).values()].sort((a,b)=>a.localeCompare(b,'id'));
   const hakPerSjRows=[];
   // Tampilkan seluruh INV Bounty yang sudah dibuat; pajak/kas aktual menunggu penerimaan.
   for(const inv of reportInvoices.filter(x=>x.status!=='VOID')){
@@ -2214,7 +2215,7 @@ async function financeExpeditionProfitLossPage(){
     const invoiceGross=prodNum(sum?.invoice_total||inv.total_amount||tripGrossTotal);
     if(invoiceGross<=0)continue;
     for(const trip of invoiceTrips){
-      const driver=String(trip.driver||'').trim();
+      const driver=canonicalDriverName(trip.driver);
       if(!driver)continue;
       const gross=prodNum(trip.trip_price)+prodNum(trip.additional)-prodNum(trip.deduction);
       const ratio=gross/invoiceGross;
@@ -2241,7 +2242,7 @@ async function financeExpeditionProfitLossPage(){
     const invoiceGross=prodNum(inv.total_amount||tripGrossTotal);
     if(invoiceGross<=0)continue;
     for(const trip of invoiceTrips){
-      const driver=String(trip.driver_name||'').trim();
+      const driver=canonicalDriverName(trip.driver_name);
       if(!driver)continue;
       const link=invoiceLinks.find(x=>x.trip_id===trip.id);
       const gross=prodNum(link?.amount||trip.tariff_amount_snapshot);
@@ -2253,7 +2254,7 @@ async function financeExpeditionProfitLossPage(){
       hakPerSjRows.push({source:'BRU',invoice:inv,trip,driver,gross,tax,net,company:null,driverRight:null,status,paidOn:null});
     }
   }
-  const reportHakPerSj=hakPerSjRows.filter(x=>!st.driver||(st.driver==='__OTHER__'? !['nanang','arip indirwan'].includes(x.driver.toLowerCase()):x.driver===st.driver)).sort((a,b)=>String(a.trip.trip_date||'').localeCompare(String(b.trip.trip_date||''))||String(a.invoice.invoice_number||'').localeCompare(String(b.invoice.invoice_number||'')));
+  const reportHakPerSj=hakPerSjRows.filter(x=>!st.driver||(st.driver==='__OTHER__'? !['nanang','arip indirwan'].includes(x.driver.toLowerCase()):x.driver.trim().toLowerCase()===st.driver.trim().toLowerCase())).sort((a,b)=>String(a.trip.trip_date||'').localeCompare(String(b.trip.trip_date||''))||String(a.invoice.invoice_number||'').localeCompare(String(b.invoice.invoice_number||'')));
   const dedicatedRightsMenu=tab==='rincian_hak_sopir';
   window.__fxDriverReportFlow=window.__fxDriverReportFlow||{invoiceKey:'',driver:'',mode:'invoice'};
   const driverFlow=window.__fxDriverReportFlow;

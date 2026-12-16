@@ -35,18 +35,31 @@ test('Menu BOP Expedisi menampilkan realisasi biaya BRU dari pertanggungjawaban 
 });
 
 
-test('Pembayaran INV BRU harus satu kali dan langsung lunas termasuk potongan pajak',()=>{
-  assert.match(finance,/Math\.abs\(amount\+tax-max\)>0\.01/);
-  assert.match(finance,/bruPayments\.some\(p=>p\.invoice_id===invoiceId\)/);
-  assert.match(finance,/Simpan Pelunasan BRU/);
-  assert.match(finance,/Pembayaran BRU dicatat satu kali/);
+test('Pembayaran INV BRU harus satu kali, langsung lunas, dan pajaknya tepat 2%',()=>{
+  assert.match(finance,/const tax=Math\\.round\\(max\\*0\\.02\\),expectedAmount=max-tax/);
+  assert.match(finance,/bruPayments\\.some\\(p=>p\\.invoice_id===invoiceId\\)/);
+  assert.match(finance,/Nominal diterima BRU harus Rp/);
+  assert.match(finance,/Pajak otomatis 2% dari total INV/);
   const fullPayment=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261215170000_expedisi_bru_full_payment_only.sql'),'utf8');
   assert.match(fullPayment,/expedisi_bru_validate_full_payment/);
   assert.match(fullPayment,/Pembayaran bertahap tidak diperbolehkan/);
-  assert.match(fullPayment,/new\.amount\+coalesce\(new\.tax_deduction,0\)/);
-  assert.match(fullPayment,/sum\(amount\+coalesce\(tax_deduction,0\)\)/);
+  assert.match(fullPayment,/new\\.amount\\+coalesce\\(new\\.tax_deduction,0\\)/);
+  assert.match(fullPayment,/sum\\(amount\\+coalesce\\(tax_deduction,0\\)\\)/);
+  const strictPayment=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261216140000_expedition_single_receipt_exact_2pct_guard.sql'),'utf8');
+  assert.match(strictPayment,/v_tax:=round\\(v_total\\*0\\.02,0\\)/);
+  assert.match(strictPayment,/Pelunasan BRU harus sesuai pajak 2%/);
+  assert.match(strictPayment,/INV BRU hanya boleh memiliki satu transaksi pelunasan/);
 });
 
+test('Penerimaan Bounty dikunci satu kali penuh dan pajaknya tepat 2%',()=>{
+  const strictPayment=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261216140000_expedition_single_receipt_exact_2pct_guard.sql'),'utf8');
+  assert.match(strictPayment,/finance_validate_expedition_payment_2pct_v1/);
+  assert.match(strictPayment,/Satu INV Bounty hanya boleh memiliki satu penerimaan penuh/);
+  assert.match(strictPayment,/INV Bounty sudah memiliki penerimaan/);
+  assert.match(strictPayment,/finance_save_expedition_payment_atomic/);
+  assert.match(finance,/Pajak otomatis 2% dari total INV/);
+  assert.match(finance,/Nominal diterima harus Rp/);
+});
 
 test('Penerimaan BRU dapat dikoreksi aman sebelum payout dan terkunci setelah hak sopir dibayar',()=>{
   assert.match(finance,/window\.__bruPaymentEdit/);

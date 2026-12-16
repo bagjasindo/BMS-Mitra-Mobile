@@ -116,6 +116,6 @@ Temuan ini berasal dari pemeriksaan kode saat audit 2026-12-11; belum ada peruba
 - Pembayaran hak sopir BRU hanya dapat dicatat satu kali per INV/sopir, hanya setelah INV lunas, dengan tanggal pembayaran tidak boleh mendahului penerimaan INV.
 - Penerimaan dan pembayaran hak BRU masuk ke laporan Expedisi; pembayaran hak Bounty dan BRU sama-sama ditambahkan ke Arus Kas sebagai kas keluar aktual.
 - RPC Arus Kas baru: `finance_cashflow_entries_v7`. RPC P&L Expedisi diperbarui agar akrual hak sopir BRU ikut mengurangi laba bersih.
-- Migration: `supabase/migrations/20261216130000_expedition_bru_driver_payout_and_cashflow.sql`.
+- Migration: `supabase/migrations/20261216125103_expedition_bru_driver_payout_and_cashflow.sql`.
 - Test: `tests/expedition-rights-report.test.cjs` menambahkan pemeriksaan alur payout BRU dan Arus Kas.
 - **Status:** kode dan migrasi sudah ditambahkan ke repository. Migrasi Supabase harus berhasil diterapkan sebelum menu payout BRU dapat digunakan. Uji runtime terhadap database produksi dan rekonsiliasi transaksi nyata belum diklaim selesai.

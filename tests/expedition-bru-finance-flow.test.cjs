@@ -72,3 +72,10 @@ test('Nanang tidak dapat menerima Kas Jalan BRU dari UI maupun database',()=>{
   assert.match(migration,/before insert or update of trip_id,driver/);
   assert.match(migration,/revoke all on function public\.enforce_bru_cash_advance_personal_vehicle\(\) from public,anon,authenticated/);
 });
+
+
+test('Ringkasan Penerimaan BRU tidak memasukkan INV yang dibatalkan',()=>{
+  assert.match(finance,/const activeBruInvoices=bruInvoices\.filter\(i=>i\.status!=='BATAL'\)/);
+  assert.match(finance,/activeBruInvoices\.reduce\(\(n,x\)=>n\+prodNum\(x\.total_amount\),0\)/);
+  assert.match(finance,/\.\.\.activeBruInvoices\.map\(x=>\(\{source:'BRU'/);
+});

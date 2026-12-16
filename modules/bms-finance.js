@@ -1392,7 +1392,7 @@ async function financeExpeditionPaymentPage(){
       '<label>Referensi<input name="reference" placeholder="Nomor bukti transfer"></label><label>Catatan<textarea name="notes"></textarea></label>'+
       '<button type="submit" '+(!payoutPreview.some(x=>!x.payout_id&&x.payout_due>0&&x.settlement_type!=="UNCONFIGURED")?'disabled':'')+'>Catat Pembayaran Hak Sopir</button></form></section>'+
 
-    '<form id="bruFinancePaymentForm" class="form-vertical"><h4>Catat Pelunasan INV BRU</h4><p class="muted">Pembayaran BRU dicatat satu kali. Nominal diterima ditambah potongan pajak harus sama dengan total tagihan INV.</p><label>Invoice BRU<select name="invoice_id" required><option value="">Pilih INV belum dibayar</option>'+bruInvoices.filter(i=>bruOutstanding(i)>0&&i.status!=="BATAL"&&!bruPayments.some(p=>p.invoice_id===i.id)).map(i=>'<option value="'+esc(i.id)+'">'+esc(i.invoice_number+' · Sisa Rp '+prodFmt(bruOutstanding(i),0))+'</option>').join('')+'</select></label><label>Tanggal Bayar<input type="date" name="paid_on" value="'+today+'" required></label><label>Nominal Diterima<input type="text" name="amount" inputmode="decimal" data-number="1" required></label><label>Potongan Pajak<input type="text" name="tax_deduction" inputmode="decimal" data-number="1" value="0"></label><label>Metode<select name="method"><option value="TRANSFER">Transfer</option><option value="TUNAI">Tunai</option></select></label><label>Referensi<input name="reference"></label><label>Catatan<textarea name="notes"></textarea></label><button type="submit" '+(!bruInvoices.some(i=>bruOutstanding(i)>0&&i.status!=="BATAL"&&!bruPayments.some(p=>p.invoice_id===i.id))?'disabled':'')+'>Simpan Pelunasan BRU</button></form>'+
+    '<form id="bruFinancePaymentForm" class="form-vertical"><h4>Catat Pelunasan INV BRU</h4><p class="muted">Pembayaran BRU dicatat satu kali. Nominal diterima ditambah potongan pajak harus sama dengan total tagihan INV.</p><label>Invoice BRU<select name="invoice_id" required><option value="">Pilih INV belum dibayar</option>'+bruInvoices.filter(i=>bruOutstanding(i)>0&&i.status!=="BATAL"&&!bruPayments.some(p=>p.invoice_id===i.id)).map(i=>'<option value="'+esc(i.id)+'">'+esc(i.invoice_number+' · Sisa Rp '+prodFmt(bruOutstanding(i),0))+'</option>').join('')+'</select></label><label>Tanggal Bayar<input type="date" name="paid_on" value="'+today+'" required></label><label>Nominal Diterima<input id="bruPaymentAmount" type="text" name="amount" inputmode="decimal" data-number="1" required></label><label>Potongan Pajak (otomatis)<input id="bruPaymentTaxPreview" type="text" value="Dihitung otomatis" readonly></label><p class="muted">Potongan pajak dihitung otomatis: total tagihan INV dikurangi nominal yang benar-benar diterima. Pembayaran BRU dicatat satu kali dan harus langsung melunasi INV.</p><label>Metode<select name="method"><option value="TRANSFER">Transfer</option><option value="TUNAI">Tunai</option></select></label><label>Referensi<input name="reference"></label><label>Catatan<textarea name="notes"></textarea></label><button type="submit" '+(!bruInvoices.some(i=>bruOutstanding(i)>0&&i.status!=="BATAL"&&!bruPayments.some(p=>p.invoice_id===i.id))?'disabled':'')+'>Simpan Pelunasan BRU</button></form>'+
     '<div class="tablewrap"><table><thead><tr><th>Tanggal Bayar BRU</th><th>No. INV</th><th>Nominal Diterima</th><th>Potongan Pajak</th><th>Metode</th><th>Referensi</th></tr></thead><tbody>'+bruPayments.map(p=>'<tr><td>'+prodDateId(p.paid_on)+'</td><td>'+esc(bruInvoices.find(i=>i.id===p.invoice_id)?.invoice_number||'-')+'</td><td>Rp '+prodFmt(p.amount,0)+'</td><td>Rp '+prodFmt(p.tax_deduction||0,0)+'</td><td>'+esc(p.method||'-')+'</td><td>'+esc(p.reference||'-')+'</td></tr>').join('')+'</tbody></table></div></section>'+
     '<section class="panel"><h3>Riwayat Penerimaan Expedisi</h3>'+
       '<form id="fxPaymentHistoryFilter" class="form-vertical compact-form" data-no-submit-guard="1">'+
@@ -1415,17 +1415,25 @@ async function financeExpeditionPaymentPage(){
   const cancelEdit=document.getElementById('fxPaymentCancelEdit');if(cancelEdit)cancelEdit.onclick=async()=>{window.__fxPaymentEdit='';await financeExpeditionPaymentPage();};
   bindAdminTransactionDeletes(()=>{window.__fxPaymentEdit='';return financeExpeditionPaymentPage();});
   const bruPayForm=document.getElementById('bruFinancePaymentForm');
+  const bruInvoiceSelect=bruPayForm?.elements.invoice_id,bruAmountInput=document.getElementById('bruPaymentAmount'),bruTaxPreview=document.getElementById('bruPaymentTaxPreview');
+  const updateBruTaxPreview=()=>{
+    const selected=bruInvoices.find(x=>x.id===String(bruInvoiceSelect?.value||''));
+    const total=selected?bruOutstanding(selected):0;
+    const received=normalizeInputID(bruAmountInput?.value);
+    if(bruTaxPreview)bruTaxPreview.value=selected&&received!==null&&received>0?'Rp '+prodFmt(Math.max(0,total-received),0):'Dihitung otomatis';
+  };
+  if(bruInvoiceSelect)bruInvoiceSelect.addEventListener('change',updateBruTaxPreview);
+  if(bruAmountInput)bruAmountInput.addEventListener('input',updateBruTaxPreview);
   if(bruPayForm)bruPayForm.onsubmit=async ev=>{
-    ev.preventDefault();const fd=new FormData(bruPayForm),invoiceId=String(fd.get('invoice_id')||''),amount=normalizeInputID(fd.get('amount')),tax=normalizeInputID(fd.get('tax_deduction'))||0;
+    ev.preventDefault();const fd=new FormData(bruPayForm),invoiceId=String(fd.get('invoice_id')||''),amount=normalizeInputID(fd.get('amount'));
     const inv=bruInvoices.find(x=>x.id===invoiceId),max=inv?bruOutstanding(inv):0;
-    if(!inv||amount===null||amount<=0||tax<0||Math.abs(amount+tax-max)>0.01)return msg('Pembayaran BRU harus langsung melunasi seluruh sisa INV. Nominal diterima + potongan pajak harus sama dengan Rp '+prodFmt(max,0)+'.');
+    if(!inv||amount===null||amount<=0||amount>max+0.01)return msg('Nominal diterima tidak valid. Maksimal Rp '+prodFmt(max,0)+'.');
+    const tax=Math.max(0,Math.round((max-amount)*100)/100);
+    if(Math.abs(amount+tax-max)>0.01)return msg('Nominal diterima tidak sesuai dengan sisa tagihan INV.');
     if(bruPayments.some(p=>p.invoice_id===invoiceId))return msg('INV BRU ini sudah memiliki penerimaan. Pembayaran bertahap tidak diperbolehkan; periksa transaksi yang sudah tercatat.');
     const {error}=await db.from('expedisi_bru_payments').insert({invoice_id:invoiceId,paid_on:String(fd.get('paid_on')||''),amount,tax_deduction:tax,method:String(fd.get('method')||'TRANSFER'),reference:String(fd.get('reference')||'').trim()||null,notes:String(fd.get('notes')||'').trim()||null});
     if(error)return msg(error.message);
-    const status=bruPaidFor(invoiceId)+amount+bruTaxFor(invoiceId)+tax>=prodNum(inv.total_amount)?'LUNAS':'TERBIT';
-    const updated=await db.from('expedisi_bru_invoices').update({status}).eq('id',invoiceId);
-    if(updated.error)return msg('Pembayaran tersimpan, tetapi status INV BRU belum diperbarui: '+updated.error.message);
-    await financeExpeditionPaymentPage();msg('Pembayaran INV BRU tersimpan dan piutang diperbarui.',true);
+    await financeExpeditionPaymentPage();msg('Pembayaran INV BRU tersimpan. Pajak Rp '+prodFmt(tax,0)+' dihitung otomatis dan piutang diperbarui.',true);
   };
   const driverPayoutForm=document.getElementById('fxDriverPayoutForm');
   if(driverPayoutForm)driverPayoutForm.onsubmit=async ev=>{

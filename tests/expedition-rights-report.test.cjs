@@ -124,6 +124,7 @@ test('BRU memiliki preview dan pembayaran hak sopir yang tersambung ke laporan d
   assert.match(source,/driverPayoutDueTotal=reportDriverShares\.reduce[\s\S]*reportBruDriverShares\.reduce/);
   assert.match(source,/finance_cashflow_entries_v7/);
   assert.match(source,/source:'BRU',payout_amount:p\.payout_due,paid_on:p\.payout_paid_on/);
+  assert.match(source,/reportPayouts\.forEach\(x=>\{const inv=x\.source==='BRU'\?bruInvoiceById\(x\.invoice_id\):invoiceById\(x\.invoice_id\)/);
 });
 
 test('Migrasi payout BRU memakai aturan Nanang dan Arip serta mengunci pembayaran ganda',()=>{

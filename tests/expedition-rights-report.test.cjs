@@ -137,3 +137,10 @@ test('Migrasi payout BRU memakai aturan Nanang dan Arip serta mengunci pembayara
   assert.match(migration,/BAYAR HAK SOPIR BRU/);
   assert.match(migration,/public\.expedisi_bru_driver_payouts p/);
 });
+
+test('P&L mengakru hak sopir Bounty dan BRU saat INV lunas, bukan hanya setelah transfer payout',()=>{
+  const migration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261216130000_expedition_bru_driver_payout_and_cashflow.sql'),'utf8');
+  assert.match(migration,/sum\(p\.payout_due\) from public\.finance_expedition_driver_payout_preview_v2/);
+  assert.match(migration,/sum\(p\.payout_due\) from public\.finance_expedisi_bru_driver_payout_preview_v1/);
+  assert.match(migration,/Akrual hak sopir timbul ketika INV lunas/);
+});

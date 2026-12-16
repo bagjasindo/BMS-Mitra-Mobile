@@ -60,3 +60,14 @@ test('Penerimaan BRU dapat dikoreksi aman sebelum payout dan terkunci setelah ha
   assert.match(correction,/Koreksi hanya tersedia untuk INV BRU dengan satu penerimaan penuh/);
   assert.match(correction,/tax_deduction=v_tax/);
 });
+
+
+test('Nanang tidak dapat menerima Kas Jalan BRU dari UI maupun database',()=>{
+  const bru=fs.readFileSync(path.join(__dirname,'../modules/bms-expedition-bru.js'),'utf8');
+  assert.match(bru,/trips\.filter\(t=>String\(t\.driver_name\|\|''\)\.trim\(\)\.toLowerCase\(\)!=='nanang'\)/);
+  const migration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261216125703_bru_cash_advance_block_private_driver.sql'),'utf8');
+  assert.match(migration,/Kas Jalan BRU tidak boleh diberikan kepada Nanang/);
+  assert.match(migration,/trg_bru_cash_advance_personal_vehicle/);
+  assert.match(migration,/before insert or update of trip_id,driver/);
+  assert.match(migration,/revoke all on function public\.enforce_bru_cash_advance_personal_vehicle\(\) from public,anon,authenticated/);
+});

@@ -2456,7 +2456,7 @@ async function financeExpeditionProfitLossPage(){
       if(a.status==='SETTLED'&&inDate(a.settled_on)&&prodNum(a.cash_returned)>0)ledger.push({date:a.settled_on,type:'KAS MASUK',detail:'Pengembalian Kas Jalan BRU '+sj,debit:prodNum(a.cash_returned),credit:0,ref:a.reference||''});
       if(a.status==='SETTLED'&&inDate(a.settled_on)&&prodNum(a.additional_paid)>0)ledger.push({date:a.settled_on,type:'KAS KELUAR',detail:'Tambahan Kas Jalan BRU '+sj,debit:0,credit:prodNum(a.additional_paid),ref:a.reference||''});
     });
-    reportPayouts.forEach(x=>{const inv=invoiceById(x.invoice_id);ledger.push({date:x.paid_on,type:'KAS KELUAR',detail:'Hak Sopir '+x.driver_name+' · '+(inv?.invoice_number||''),debit:0,credit:prodNum(x.payout_amount),ref:x.reference||inv?.invoice_number||''});});
+    reportPayouts.forEach(x=>{const inv=x.source==='BRU'?bruInvoiceById(x.invoice_id):invoiceById(x.invoice_id);ledger.push({date:x.paid_on,type:'KAS KELUAR',detail:'Hak Sopir '+x.driver_name+' · '+(inv?.invoice_number||''),debit:0,credit:prodNum(x.payout_amount),ref:x.reference||inv?.invoice_number||''});});
     reportMaint.forEach(x=>ledger.push({date:x.incurred_on,type:'KAS KELUAR',detail:'Servis/Perawatan '+String(x.category||'').replaceAll('_',' '),debit:0,credit:prodNum(x.amount),ref:x.reference||''}));
     ledger.sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.type).localeCompare(String(b.type)));
     let running=0;

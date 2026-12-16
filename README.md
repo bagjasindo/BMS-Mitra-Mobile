@@ -67,23 +67,23 @@ Dokumen ini menjadi daftar kerja untuk sesi perbaikan Expedisi berikutnya. **Pen
 
 ### Temuan tambahan — Rincian Hak Expedisi belum tersedia
 
-Menu/halaman **Rincian Hak** belum tersedia dan harus masuk daftar pekerjaan tersendiri; jangan menganggap laporan ringkasan Hak Sopir sudah menggantikannya.
+Menu khusus **Rincian Hak** sudah tersedia. Bagian ini menjadi standar kelengkapan dan pengujian; laporan ringkasan Hak Sopir tidak menggantikan rincian per SJ.
 
 Kebutuhan minimum Rincian Hak:
 - Menampilkan rincian **satu baris untuk setiap SJ**; jangan menggabungkan beberapa SJ menjadi satu baris total sopir/INV. Sediakan subtotal per sopir dan per INV.
 - Kolom setiap baris SJ: tanggal trip/SJ, nomor SJ, nomor INV, pelanggan, sopir, kendaraan, area/rute, nilai bruto SJ, pajak proporsional, bagian kas bersih, hak perusahaan, hak sopir, dan status.
-- Hak Nanang dihitung per SJ: bagian kas bersih SJ dikurangi Rp100.000 untuk setiap SJ Nanang yang sudah dibayar. Hak perusahaan untuk SJ Nanang adalah Rp100.000/SJ. Hak Arip Indirwan adalah seluruh bagian kas bersih yang menjadi pendapatan perusahaan; hak sopir Rp0.
+- Hak Nanang dihitung per SJ: bagian kas bersih SJ dikurangi Rp100.000 untuk setiap SJ Nanang yang sudah dibayar. Hak perusahaan untuk SJ Nanang adalah Rp100.000/SJ. Hak Arip Indirwan adalah seluruh bagian kas bersih proporsional setelah pajak dan menjadi hak sopir yang dibayarkan; tidak ada potongan Rp100.000/SJ.
 - Status setiap baris harus jelas, misalnya menunggu pembayaran pelanggan, menunggu pembayaran hak sopir, sudah dibayar, atau menjadi pendapatan perusahaan. Tampilkan tanggal pembayaran hak jika sudah dibayar.
 - Sediakan filter **Semua Sopir / Nanang / Arip Indirwan / sopir lainnya**, serta filter periode, INV, nomor SJ, kendaraan, pelanggan, dan status. Filter sopir harus bekerja pada baris SJ, bukan hanya mengubah ringkasan.
 - Untuk Nanang, tampilkan jumlah SJ Nanang, hak kas bersih proporsional, potongan perusahaan Rp100.000 × jumlah SJ Nanang, serta nilai akhir yang menjadi hak/dibayarkan kepada Nanang.
-- Untuk Arip Indirwan, tampilkan bagian bersih proporsional yang menjadi pendapatan perusahaan; jangan membuat hak bayar sopir atau potongan Rp100.000/SJ.
+- Untuk Arip Indirwan, tampilkan bagian kas bersih proporsional sebagai hak sopir; pembayaran hak dilakukan setelah INV lunas, tanpa potongan Rp100.000/SJ.
 - Jika satu INV memuat beberapa sopir, tampilkan pembagian masing-masing sopir secara terpisah dan pastikan total alokasi dapat direkonsiliasi dengan nilai invoice, pajak, dan kas aktual.
 - Tampilkan status jelas: menunggu pembayaran pelanggan, sudah lunas pelanggan, hak belum dibayar, hak sudah dibayar, atau tidak berlaku untuk sopir tersebut. Tanggal dan metode pembayaran hak ditampilkan bila ada.
 - Sediakan filter periode, INV, sopir, kendaraan, pelanggan, dan status; dukung cetak/PDF dan Excel dengan angka yang sama seperti layar.
 - Jangan menghitung hak dari invoice yang belum dibayar. Jangan mencatat pembayaran hak sebagai arus kas keluar sebelum pembayaran benar-benar dilakukan.
 - Sediakan drill-down dari ringkasan ke detail SJ dan dasar perhitungan, agar setiap nominal dapat ditelusuri. Jangan mengubah data historis atau mengarang sopir untuk SJ yang belum memiliki atribusi.
 
-**Uji penerimaan:** jumlah hak per SJ harus sama dengan rekap per sopir dan per INV; total kas bersih teralokasi harus cocok dengan kas aktual setelah pajak; potongan Nanang harus tepat Rp100.000 per SJ Nanang yang dibayar; Arip tidak terkena potongan dan tidak memperoleh pembayaran hak sopir terpisah.
+**Uji penerimaan:** jumlah hak per SJ harus sama dengan rekap per sopir dan per INV; total kas bersih teralokasi harus cocok dengan kas aktual setelah pajak; potongan Nanang harus tepat Rp100.000 per SJ Nanang yang dibayar; Arip tidak terkena potongan dan hak bersihnya dibayarkan sebagai pembayaran hak sopir.
 
 ### Temuan awal — menu Penerimaan Expedisi
 Temuan ini berasal dari pemeriksaan kode saat audit 2026-12-11; belum ada perubahan kode maupun database.

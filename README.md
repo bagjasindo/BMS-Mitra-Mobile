@@ -65,7 +65,7 @@ Dokumen ini menjadi daftar kerja untuk sesi perbaikan Expedisi berikutnya. **Pen
 9. **Ekspor & cetak:** uji PDF, Excel, filter tanggal, filter pelanggan/sopir/kendaraan/rute, total, dan kesesuaian dengan tampilan.
 10. **Audit akhir:** jalankan uji lintas-menu dan rekonsiliasi angka; pastikan Bounty dan BRU tidak saling memengaruhi.
 
-### Temuan tambahan — Rincian Hak Expedisi belum tersedia
+### Temuan tambahan — Rincian Hak Expedisi
 
 Menu khusus **Rincian Hak** sudah tersedia. Bagian ini menjadi standar kelengkapan dan pengujian; laporan ringkasan Hak Sopir tidak menggantikan rincian per SJ.
 
@@ -86,7 +86,7 @@ Kebutuhan minimum Rincian Hak:
 **Uji penerimaan:** jumlah hak per SJ harus sama dengan rekap per sopir dan per INV; total kas bersih teralokasi harus cocok dengan kas aktual setelah pajak; potongan Nanang harus tepat Rp100.000 per SJ Nanang yang dibayar; Arip tidak terkena potongan dan hak bersihnya dibayarkan sebagai pembayaran hak sopir.
 
 ### Temuan awal — menu Penerimaan Expedisi
-Temuan ini berasal dari pemeriksaan kode saat audit 2026-12-11; belum ada perubahan kode maupun database.
+Temuan ini merupakan baseline pemeriksaan kode pada 2026-12-11. Perbaikan lanjutan yang sudah diterapkan dicatat pada bagian implementasi di bawah.
 
 - Form penerimaan Bounty dan BRU berada pada bagian terpisah, sementara ringkasan/daftar invoice digabung. Alur perlu dibuat jelas agar pengguna tidak salah memilih sumber transaksi.
 - Form Bounty belum menampilkan rincian invoice, kas diterima, pajak otomatis, total penyelesaian, dan sisa piutang sebagai simulasi yang mudah diperiksa sebelum simpan.
@@ -105,7 +105,7 @@ Temuan ini berasal dari pemeriksaan kode saat audit 2026-12-11; belum ada peruba
 - Transaksi historis dan aturan menu lain tetap aman.
 - Pengujian otomatis terkait lulus; hasil audit dan commit dicatat sebelum lanjut ke menu berikutnya.
 
-**Status:** catatan kerja dibuat. Belum ada perubahan aplikasi, database, atau data transaksi. Mulai sesi berikutnya dari menu **Penerimaan Expedisi** dan tuntaskan menu tersebut terlebih dahulu sebelum berpindah ke menu lain.
+**Status baseline 2026-12-11:** catatan kerja dibuat sebelum implementasi lanjutan. Lihat bagian implementasi terbaru di bawah untuk perubahan kode/database dan hasil verifikasi.
 
 
 ### Implementasi perbaikan lanjutan — Hak Sopir BRU dan Arus Kas
@@ -119,5 +119,5 @@ Temuan ini berasal dari pemeriksaan kode saat audit 2026-12-11; belum ada peruba
 - Migration: `supabase/migrations/20261216125103_expedition_bru_driver_payout_and_cashflow.sql`.
 - Test: `tests/expedition-rights-report.test.cjs` menambahkan pemeriksaan alur payout BRU dan Arus Kas.
 - **Status:** kode dan migrasi sudah diterapkan pada Supabase project **BMS Mitra Online**. Versi migrasi database: `20261216125103` (payout BRU + Arus Kas + P&L), `20261216125124` (pembatasan fungsi trigger-only), `20261216125352` (koreksi aman Penerimaan BRU), dan `20261216125703` (blokir Kas Jalan BRU untuk Nanang). Tabel payout BRU memakai RLS dan hanya dapat dibaca oleh role Keuangan/Admin/Owner; fungsi payout memeriksa role dan mengunci pembayaran ganda.
-- **Verifikasi:** `npm run check` dan Browser smoke test GitHub Actions berhasil; Publish BMS Mobile berhasil dengan cache PWA `2433-expedition-bru-payout-final`. RPC preview, P&L, dan Arus Kas berhasil diuji dengan konteks role Keuangan; transaksi payout BRU dan koreksi penerimaan diuji di dalam transaksi yang di-rollback, termasuk uji penolakan pembayaran ganda, penguncian koreksi setelah payout, dan kemunculan kas keluar. RPC serta trigger Kas Jalan BRU juga diuji menolak SJ Nanang tanpa menyimpan transaksi uji. Tidak ada payout uji yang disimpan ke data produksi.
+- **Verifikasi:** `npm run check` dan Browser smoke test GitHub Actions berhasil; Publish BMS Mobile berhasil dengan cache PWA `2435-expedition-bru-finance-complete`. RPC preview, P&L, dan Arus Kas berhasil diuji dengan konteks role Keuangan; transaksi payout BRU dan koreksi penerimaan diuji di dalam transaksi yang di-rollback, termasuk uji penolakan pembayaran ganda, penguncian koreksi setelah payout, dan kemunculan kas keluar. RPC serta trigger Kas Jalan BRU juga diuji menolak SJ Nanang tanpa menyimpan transaksi uji. Tidak ada payout uji yang disimpan ke data produksi.
 - **Catatan yang masih perlu keputusan:** jenis potongan pajak pada INV belum pernah ditentukan secara eksplisit (PPh 23/jenis lain). Jangan mengubah klasifikasi pajak sebagai beban atau pajak dibayar di muka sebelum jenis pajaknya dikonfirmasi.

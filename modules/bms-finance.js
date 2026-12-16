@@ -2221,7 +2221,7 @@ async function financeExpeditionProfitLossPage(){
       const ratio=gross/invoiceGross;
       const tax=isPaid&&gross>0?invoiceTax*ratio:null;
       const net=isPaid&&gross>0?invoiceCash*ratio:null;
-      const settlementType=driverSettlementType(driver);
+      const settlementType=driver.toLowerCase()==='nanang'?'PERSONAL_VEHICLE':driverSettlementType(driver);
       const personal=settlementType==='PERSONAL_VEHICLE',companyVehicle=settlementType==='COMPANY_VEHICLE';
       const payout=driverPayouts.find(p=>p.invoice_id===inv.id&&String(p.driver_name||'').toLowerCase()===driver.toLowerCase());
       const company=personal?100000:companyVehicle?0:null;
@@ -2249,7 +2249,7 @@ async function financeExpeditionProfitLossPage(){
       const ratio=gross/invoiceGross;
       const tax=isPaid&&gross>0?invoiceTax*ratio:null;
       const net=isPaid&&gross>0?invoiceCash*ratio:null;
-      const settlementType=driverSettlementType(driver);
+      const settlementType=driver.toLowerCase()==='nanang'?'PERSONAL_VEHICLE':driverSettlementType(driver);
       const personal=settlementType==='PERSONAL_VEHICLE',companyVehicle=settlementType==='COMPANY_VEHICLE';
       const company=personal?100000:companyVehicle?0:null;
       const driverRight=isPaid&&personal?Math.max(0,net-100000):isPaid&&companyVehicle?net:null;

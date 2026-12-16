@@ -36,17 +36,17 @@ test('Menu BOP Expedisi menampilkan realisasi biaya BRU dari pertanggungjawaban 
 
 
 test('Pembayaran INV BRU harus satu kali, langsung lunas, dan pajaknya tepat 2%',()=>{
-  assert.match(finance,/const tax=Math\\.round\\(max\\*0\\.02\\),expectedAmount=max-tax/);
-  assert.match(finance,/bruPayments\\.some\\(p=>p\\.invoice_id===invoiceId\\)/);
+  assert.match(finance,/const tax=Math\.round\(max\*0\.02\),expectedAmount=max-tax/);
+  assert.match(finance,/bruPayments\.some\(p=>p\.invoice_id===invoiceId\)/);
   assert.match(finance,/Nominal diterima BRU harus Rp/);
   assert.match(finance,/Pajak otomatis 2% dari total INV/);
   const fullPayment=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261215170000_expedisi_bru_full_payment_only.sql'),'utf8');
   assert.match(fullPayment,/expedisi_bru_validate_full_payment/);
   assert.match(fullPayment,/Pembayaran bertahap tidak diperbolehkan/);
-  assert.match(fullPayment,/new\\.amount\\+coalesce\\(new\\.tax_deduction,0\\)/);
-  assert.match(fullPayment,/sum\\(amount\\+coalesce\\(tax_deduction,0\\)\\)/);
+  assert.match(fullPayment,/new\.amount\+coalesce\(new\.tax_deduction,0\)/);
+  assert.match(fullPayment,/sum\(amount\+coalesce\(tax_deduction,0\)\)/);
   const strictPayment=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261216140000_expedition_single_receipt_exact_2pct_guard.sql'),'utf8');
-  assert.match(strictPayment,/v_tax:=round\\(v_total\\*0\\.02,0\\)/);
+  assert.match(strictPayment,/v_tax:=round\(v_total\*0\.02,0\)/);
   assert.match(strictPayment,/Pelunasan BRU harus sesuai pajak 2%/);
   assert.match(strictPayment,/INV BRU hanya boleh memiliki satu transaksi pelunasan/);
 });

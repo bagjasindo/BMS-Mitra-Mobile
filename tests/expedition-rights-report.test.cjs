@@ -77,7 +77,7 @@ test('Rincian Hak juga memasukkan setiap SJ dari INV BRU dengan sumber data dan 
   assert.match(source,/source:'BRU'/);
   assert.match(source,/x\.trip\.sj_number/);
   assert.match(source,/x\.trip\.area_name_snapshot/);
-  assert.match(source,/const settlementType=driverSettlementType\(driver\)/);
+  assert.match(source,/const settlementType=driver\.toLowerCase\(\)==='nanang'\?'PERSONAL_VEHICLE':driverSettlementType\(driver\)/);
   assert.match(source,/const company=personal\?100000:companyVehicle\?0:null/);
   assert.match(source,/const driverRight=isPaid&&personal\?Math\.max\(0,net-100000\):isPaid&&companyVehicle\?net:null/);
   assert.match(source,/MASTER SOPIR BELUM DIATUR/);
@@ -113,4 +113,27 @@ test('SQL settlement menghitung hak berdasarkan Master dan mendukung pembayaran 
   assert.match(migration,/finance_expedition_driver_payout_preview_v2/);
   assert.match(migration,/finance_pay_expedition_driver_payout_v2/);
   assert.match(migration,/p_driver_name text/);
+});
+
+
+test('BRU memiliki preview dan pembayaran hak sopir yang tersambung ke laporan dan Arus Kas',()=>{
+  assert.match(source,/finance_expedisi_bru_driver_payout_preview_v1/);
+  assert.match(source,/finance_pay_expedisi_bru_driver_payout_v1/);
+  assert.match(source,/bruDriverPayoutForm/);
+  assert.match(source,/reportBruDriverShares/);
+  assert.match(source,/driverPayoutDueTotal=reportDriverShares\.reduce[\s\S]*reportBruDriverShares\.reduce/);
+  assert.match(source,/finance_cashflow_entries_v7/);
+  assert.match(source,/source:'BRU',payout_amount:p\.payout_due,paid_on:p\.payout_paid_on/);
+});
+
+test('Migrasi payout BRU memakai aturan Nanang dan Arip serta mengunci pembayaran ganda',()=>{
+  const migration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261216130000_expedition_bru_driver_payout_and_cashflow.sql'),'utf8');
+  assert.match(migration,/expedisi_bru_driver_payouts/);
+  assert.match(migration,/create unique index if not exists expedisi_bru_driver_payout_invoice_driver_uidx/);
+  assert.match(migration,/lower\(btrim\(coalesce\(new\.name,''\)\)\)='nanang'[\s\S]*PERSONAL_VEHICLE/);
+  assert.match(migration,/lower\(btrim\(coalesce\(new\.name,''\)\)\)='arip indirwan'[\s\S]*COMPANY_VEHICLE/);
+  assert.match(migration,/finance_pay_expedisi_bru_driver_payout_v1/);
+  assert.match(migration,/finance_cashflow_entries_v7/);
+  assert.match(migration,/BAYAR HAK SOPIR BRU/);
+  assert.match(migration,/public\.expedisi_bru_driver_payouts p/);
 });

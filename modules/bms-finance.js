@@ -1423,7 +1423,7 @@ async function financeExpeditionPaymentPage(){
   const bruInvoiceSelect=bruPayForm?.elements.invoice_id,bruAmountInput=document.getElementById('bruPaymentAmount'),bruTaxPreview=document.getElementById('bruPaymentTaxPreview');
   const updateBruTaxPreview=()=>{
     const selected=bruInvoices.find(x=>x.id===String(bruInvoiceSelect?.value||''));
-    const total=selected?bruOutstanding(selected):0;
+    const total=selected?(editBruPayment&&editBruPayment.invoice_id===selected.id?prodNum(selected.total_amount):bruOutstanding(selected)):0;
     const received=normalizeInputID(bruAmountInput?.value);
     if(bruTaxPreview)bruTaxPreview.value=selected&&received!==null&&received>0?'Rp '+prodFmt(Math.max(0,total-received),0):'Dihitung otomatis';
   };

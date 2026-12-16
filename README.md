@@ -48,7 +48,7 @@ Dokumen ini menjadi daftar kerja untuk sesi perbaikan Expedisi berikutnya. **Pen
 - Pertahankan seluruh transaksi historis. Jangan menghapus, mengarang, atau mengubah atribusi sopir/kendaraan historis tanpa persetujuan Owner.
 - Jangan membuat penerimaan, pajak, hak sopir, BOP, Kas Jalan, atau pembayaran tercatat dua kali.
 - Aturan Nanang: kendaraan pribadi; tidak menerima Kas Jalan/BOP perusahaan; setiap SJ Nanang yang lunas menimbulkan pendapatan perusahaan Rp100.000/SJ; hak bersih Nanang dihitung proporsional dari kas bersih setelah pajak dikurangi Rp100.000 per SJ Nanang.
-- Aturan Arip Indirwan: menggunakan kendaraan perusahaan; tidak ada setoran Rp100.000/SJ dan tidak ada pembayaran hak sopir terpisah; bagian bersihnya menjadi pendapatan perusahaan.
+- Aturan Arip Indirwan: menggunakan kendaraan perusahaan; tidak ada potongan perusahaan Rp100.000/SJ. Hak Arip adalah seluruh bagian kas bersih proporsional setelah pajak dan dibayarkan sebagai hak sopir; jangan menahan bagian tersebut sebagai pendapatan perusahaan.
 - Satu INV boleh berisi beberapa SJ dari beberapa sopir.
 - Pelunasan Bounty mengikuti aturan yang disepakati: satu kali penerimaan aktual; pajak otomatis sebesar nilai invoice dikurangi kas aktual yang diterima; INV langsung lunas. Jangan menerapkan aturan Bounty ini ke BRU jika alur BRU yang berlaku berbeda.
 - Hak sopir yang sudah menjadi kewajiban P&L diakui sesuai aturan akrual; arus kas keluar hanya dicatat ketika pembayaran hak sopir benar-benar dilakukan.
@@ -106,3 +106,16 @@ Temuan ini berasal dari pemeriksaan kode saat audit 2026-12-11; belum ada peruba
 - Pengujian otomatis terkait lulus; hasil audit dan commit dicatat sebelum lanjut ke menu berikutnya.
 
 **Status:** catatan kerja dibuat. Belum ada perubahan aplikasi, database, atau data transaksi. Mulai sesi berikutnya dari menu **Penerimaan Expedisi** dan tuntaskan menu tersebut terlebih dahulu sebelum berpindah ke menu lain.
+
+
+### Implementasi perbaikan lanjutan — Hak Sopir BRU dan Arus Kas
+- BRU sekarang memiliki tabel payout hak sopir tersendiri; tidak memakai tabel payout Bounty.
+- Payout BRU dihitung per INV dan sopir dari nilai bruto SJ, pajak proporsional, dan kas bersih proporsional.
+- Nanang dikunci sebagai kendaraan pribadi: hak perusahaan Rp100.000 per SJ dan hak Nanang adalah kas bersih proporsional dikurangi potongan tersebut.
+- Arip Indirwan dikunci sebagai kendaraan perusahaan: tidak ada potongan Rp100.000 per SJ dan haknya adalah seluruh kas bersih proporsional.
+- Pembayaran hak sopir BRU hanya dapat dicatat satu kali per INV/sopir, hanya setelah INV lunas, dengan tanggal pembayaran tidak boleh mendahului penerimaan INV.
+- Penerimaan dan pembayaran hak BRU masuk ke laporan Expedisi; pembayaran hak Bounty dan BRU sama-sama ditambahkan ke Arus Kas sebagai kas keluar aktual.
+- RPC Arus Kas baru: `finance_cashflow_entries_v7`. RPC P&L Expedisi diperbarui agar akrual hak sopir BRU ikut mengurangi laba bersih.
+- Migration: `supabase/migrations/20261216130000_expedition_bru_driver_payout_and_cashflow.sql`.
+- Test: `tests/expedition-rights-report.test.cjs` menambahkan pemeriksaan alur payout BRU dan Arus Kas.
+- **Status:** kode dan migrasi sudah ditambahkan ke repository. Migrasi Supabase harus berhasil diterapkan sebelum menu payout BRU dapat digunakan. Uji runtime terhadap database produksi dan rekonsiliasi transaksi nyata belum diklaim selesai.

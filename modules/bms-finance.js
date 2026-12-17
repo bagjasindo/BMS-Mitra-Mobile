@@ -3500,8 +3500,8 @@ async function financeGlobalProfitLossPage(){
 
   const pendapatanExp=prodNum(exp.expedition_revenue);
   const bopExp=prodNum(exp.operational_bop);
-  const labaExp=prodNum(exp.net_profit)+perawatanExp;
   const perawatanExp=prodNum(exp.maintenance_bop);
+  const labaExp=prodNum(exp.net_profit)+perawatanExp;
   const bopKantorRows=bopUmumRows.filter(x=>x.expense_scope==='KANTOR');
   const bopLuarKantorRows=bopUmumRows.filter(x=>x.expense_scope!=='KANTOR');
   const bopKantor=bopKantorRows.reduce((n,x)=>n+prodNum(x.amount),0);

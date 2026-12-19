@@ -2125,6 +2125,44 @@ async function financeExpeditionMaintenancePage(){
   };
 }
 
+// Print the same already-allocated SJ rows shown in the selected invoice detail.
+function buildExpeditionDriverRightsPrintHtml(selection,driver,rows){
+  const inv=selection.invoice;
+  const title='Hak Sopir - '+selection.source+' - '+(inv.invoice_number||'-');
+  const money=value=>'Rp '+prodFmt(value,0);
+  const amount=(value,missing)=>value==null?missing:money(value);
+  const total=(key,missing)=>rows.some(x=>x[key]==null)?missing:money(rows.reduce((n,x)=>n+x[key],0));
+  const summary=[
+    ['Jumlah SJ / Rit',String(rows.length)],
+    ['Total Bruto',total('gross','Belum ditetapkan')],
+    ['Pajak Dialokasikan',total('tax','Menunggu pembayaran')],
+    ['Kas Bersih',total('net','Menunggu pembayaran')],
+    ['Hak Perusahaan',total('company','Belum ditetapkan')],
+    ['Total Hak Sopir',total('driverRight','Belum ditetapkan')]
+  ];
+  const logo=new URL('./assets/bms_express_logo.jpg',location.href).href;
+  const generated=new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'long',timeStyle:'short'}).format(new Date());
+  return '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+
+    '@page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#172b3b;font-size:10pt;line-height:1.4}'+
+    '.rights-head{display:flex;align-items:center;gap:14px;border-bottom:2px solid #2f86bd;padding-bottom:10px;margin-bottom:12px}.rights-head img{width:60px;height:60px;object-fit:contain}.rights-head h1{font-size:19pt;margin:0}.rights-head p{margin:3px 0;font-size:10pt}.rights-meta{margin:0 0 12px}.rights-meta p{margin:3px 0}'+
+    '.rights-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 14px;break-inside:avoid}.rights-summary div{border:1px solid #b8c7d1;padding:8px 10px}.rights-summary span{display:block;font-size:9pt;color:#43586a}.rights-summary strong{display:block;font-size:12pt}.rights-summary div:last-child{border:2px solid #2f86bd}'+
+    '.rights-table{width:100%;table-layout:fixed;border-collapse:collapse}.rights-table thead{display:table-header-group}.rights-table tr{break-inside:avoid;page-break-inside:avoid}.rights-table th,.rights-table td{font-size:8.5pt;padding:5px 4px;vertical-align:top;border:1px solid #b8c7d1;overflow-wrap:anywhere}.rights-table th{background:#e4eff6;color:#123b5d;text-align:left}.rights-table .amount{text-align:right;font-variant-numeric:tabular-nums}.rights-table tbody tr:nth-child(even){background:#f7f7f7}'+
+    '.rights-note{font-size:9pt;color:#43586a;margin-top:10px}.rights-table td:last-child{font-size:8pt}'+
+    '</style></head><body><header class="rights-head"><img src="'+esc(logo)+'" alt="BMS Express"><div><h1>Rincian Hak Sopir</h1><p>Expedisi · '+esc(selection.source)+'</p></div></header>'+
+    '<div class="rights-meta"><p><strong>Invoice:</strong> '+esc(inv.invoice_number||'-')+' &nbsp; | &nbsp; <strong>Tanggal INV:</strong> '+esc(prodDateId(inv.invoice_date))+' &nbsp; | &nbsp; <strong>Status:</strong> '+esc(inv.status||'-')+'</p>'+
+    '<p><strong>Sopir:</strong> '+esc(driver||'Semua Sopir')+' &nbsp; | &nbsp; <strong>Dicetak:</strong> '+esc(generated)+'</p></div>'+
+    '<div class="rights-summary">'+summary.map(([label,value])=>'<div><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>').join('')+'</div>'+
+    '<table class="rights-table"><colgroup>'+[9,8,10,8,11,9,8,9,9,9,10].map(width=>'<col style="width:'+width+'%">').join('')+'</colgroup><thead><tr>'+
+    ['No. SJ','Tgl SJ','Sopir','Kendaraan','Area/Rute','Bruto SJ','Pajak','Kas Bersih','Hak Perusahaan','Hak Sopir','Status'].map(label=>'<th>'+esc(label)+'</th>').join('')+'</tr></thead><tbody>'+
+    rows.map(x=>{
+      const bru=x.source==='BRU';
+      const details=[bru?x.trip.sj_number:x.trip.mts_sj,prodDateId(x.trip.trip_date),x.driver,bru?x.trip.vehicle_number:x.trip.vehicle,bru?x.trip.area_name_snapshot:x.trip.zone];
+      const amounts=[money(x.gross),amount(x.tax,'Menunggu'),amount(x.net,'Menunggu'),amount(x.company,'Belum ditetapkan'),amount(x.driverRight,'Belum ditetapkan')];
+      return '<tr>'+details.map(value=>'<td>'+esc(value||'-')+'</td>').join('')+amounts.map(value=>'<td class="amount">'+esc(value)+'</td>').join('')+'<td>'+esc(x.status+(x.paidOn?' · '+prodDateId(x.paidOn):''))+'</td></tr>';
+    }).join('')+'</tbody></table>'+
+    '<p class="rights-note">Nominal dan status mengikuti rincian SJ pada filter aktif. Laporan ini bukan bukti pembayaran; lihat status setiap SJ.</p></body></html>';
+}
+
 async function financeExpeditionProfitLossPage(){
   const [tr,ir,iir,pr,sr,br,mr,cr,dpr,dsr,bir,biir,bpr,btr,bra,dmr,bdpr]=await Promise.all([
     db.from('finance_expedition_trips').select('*').order('trip_date',{ascending:false}).order('created_at',{ascending:false}),
@@ -2422,6 +2460,7 @@ async function financeExpeditionProfitLossPage(){
         (selectedFlowInvoice?'<section class="panel" style="margin-top:12px"><h4>Rincian '+esc(selectedFlowInvoice.source)+' · '+esc(selectedFlowInvoice.invoice.invoice_number||'-')+'</h4><p class="muted">Tanggal INV: '+prodDateId(selectedFlowInvoice.invoice.invoice_date)+' · Status: '+esc(selectedFlowInvoice.invoice.status||'-')+' · Jumlah SJ: '+selectedFlowRows.length+'</p>'+
           '<label>Filter Sopir<select id="fxDriverFlowDriver"><option value="">Semua Sopir</option>'+selectedFlowDrivers.map(n=>'<option value="'+esc(n)+'" '+(selectedFlowDriver===n?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>'+
           (selectedFlowDrivers.length?'':'<p class="muted">Tidak ada nama sopir pada SJ di INV ini.</p>')+
+          '<div class="report-actions"><button type="button" id="fxDriverFlowPrint" '+(!selectedFlowReportRows.length||err?'disabled':'')+'>Cetak Hak Sopir</button></div>'+
           (selectedFlowRows.length?'<div class="rhpp-summary-cards"><div class="rhpp-summary-card"><span>Jumlah SJ '+(selectedFlowDriver?'Sopir':'Semua Sopir')+'</span><strong>'+selectedFlowReportRows.length+'</strong></div><div class="rhpp-summary-card"><span>Total Bruto</span><strong>Rp '+prodFmt(flowTotal,0)+'</strong></div><div class="rhpp-summary-card"><span>Pajak Dialokasikan</span><strong>'+(selectedFlowReportRows.some(x=>x.tax===null)?'Menunggu pembayaran':'Rp '+prodFmt(flowTax,0))+'</strong></div><div class="rhpp-summary-card"><span>Kas Bersih</span><strong>'+(selectedFlowReportRows.some(x=>x.net===null)?'Menunggu pembayaran':'Rp '+prodFmt(flowNet,0))+'</strong></div><div class="rhpp-summary-card"><span>Hak Perusahaan</span><strong>'+(selectedFlowReportRows.some(x=>x.company===null)?'Belum ditetapkan':'Rp '+prodFmt(flowCompany,0))+'</strong></div><div class="rhpp-summary-card rhpp-summary-value"><span>Harus Dibayar ke Sopir</span><strong>'+(selectedFlowReportRows.some(x=>x.driverRight===null)?'Belum ditetapkan':'Rp '+prodFmt(flowDriver,0))+'</strong></div></div>'+
             '<div class="tablewrap"><table><thead><tr><th>Sumber</th><th>INV</th><th>No. SJ</th><th>Tgl SJ</th><th>Sopir</th><th>Kendaraan</th><th>Area/Rute</th><th>Bruto SJ</th><th>Pajak</th><th>Kas Bersih</th><th>Hak Perusahaan</th><th>Harus Dibayar ke Sopir</th><th>Status</th></tr></thead><tbody>'+
             selectedFlowReportRows.map(x=>{const isBru=x.source==='BRU';return '<tr><td>'+x.source+'</td><td>'+esc(x.invoice.invoice_number||'-')+'</td><td>'+esc(isBru?(x.trip.sj_number||'-'):(x.trip.mts_sj||'-'))+'</td><td>'+prodDateId(x.trip.trip_date)+'</td><td>'+esc(x.driver)+'</td><td>'+esc(isBru?(x.trip.vehicle_number||'-'):(x.trip.vehicle||'-'))+'</td><td>'+esc(isBru?(x.trip.area_name_snapshot||'-'):(x.trip.zone||'-'))+'</td><td>Rp '+prodFmt(x.gross,0)+'</td><td>'+(x.tax===null?'Menunggu':'Rp '+prodFmt(x.tax,0))+'</td><td>'+(x.net===null?'Menunggu':'Rp '+prodFmt(x.net,0))+'</td><td>'+(x.company===null?'Belum ditetapkan':'Rp '+prodFmt(x.company,0))+'</td><td>'+(x.driverRight===null?'Belum ditetapkan':'<strong>Rp '+prodFmt(x.driverRight,0)+'</strong>')+'</td><td>'+esc(x.status)+(x.paidOn?' · '+prodDateId(x.paidOn):'')+'</td></tr>';}).join('')+
@@ -2495,11 +2534,20 @@ async function financeExpeditionProfitLossPage(){
 
   layout(html);if(err)msg(err.message);
   const flowInvoice=document.getElementById('fxDriverFlowInvoice');
-  if(flowInvoice)flowInvoice.onchange=()=>{driverFlow.invoiceKey=flowInvoice.value||'';driverFlow.driver='';const open=document.getElementById('fxDriverFlowOpen');if(open)open.disabled=!driverFlow.invoiceKey;};
+  if(flowInvoice)flowInvoice.onchange=()=>{driverFlow.invoiceKey=flowInvoice.value||'';driverFlow.driver='';const open=document.getElementById('fxDriverFlowOpen');if(open)open.disabled=!driverFlow.invoiceKey;const print=document.getElementById('fxDriverFlowPrint');if(print)print.disabled=true;};
   const flowOpen=document.getElementById('fxDriverFlowOpen');
   if(flowOpen)flowOpen.onclick=async()=>{if(!invoiceOptions.some(x=>x.key===driverFlow.invoiceKey))return msg('Pilih INV terlebih dahulu.');driverFlow.driver='';await financeExpeditionDriverRightsPage();};
   const flowDriver=document.getElementById('fxDriverFlowDriver');
-  if(flowDriver)flowDriver.onchange=async()=>{driverFlow.driver=flowDriver.value||'';await financeExpeditionDriverRightsPage();};
+  if(flowDriver)flowDriver.onchange=async()=>{const print=document.getElementById('fxDriverFlowPrint');if(print)print.disabled=true;driverFlow.driver=flowDriver.value||'';await financeExpeditionDriverRightsPage();};
+  const flowPrint=document.getElementById('fxDriverFlowPrint');
+  if(flowPrint)flowPrint.onclick=async()=>{
+    if(err||!selectedFlowInvoice||!selectedFlowReportRows.length)return msg('Tidak ada rincian hak sopir yang siap dicetak.');
+    try{
+      const html=buildExpeditionDriverRightsPrintHtml(selectedFlowInvoice,selectedFlowDriver,selectedFlowReportRows);
+      const filename='Hak_Sopir_'+selectedFlowInvoice.source+'_'+selectedFlowInvoice.invoice.invoice_number+'_'+(selectedFlowDriver||'Semua_Sopir')+'.pdf';
+      await BMSCore.savePdfHtml(html,filename,{pageSize:'landscape'});
+    }catch(error){msg(error?.message||'Cetak hak sopir gagal.');}
+  };
   const driverMode=document.getElementById('fxDriverFlowMode');
   if(driverMode)driverMode.onchange=async()=>{driverFlow.mode=driverMode.value==='driver'?'driver':'invoice';await financeExpeditionProfitLossPage();};
   const view=document.getElementById('fxReportView');
